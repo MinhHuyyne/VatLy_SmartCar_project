@@ -22,12 +22,11 @@ Tất cả GND nối chung (pin, L298N, 2 LM2596, Pi).
 
 | L298N | Pi (BCM) | Pin vật lý | Ghi chú |
 |---|---|---|---|
-| ENA | GPIO12 | 32 | PWM trái — **tháo jumper ENA** |
-| IN1 | GPIO5 | 29 | |
-| IN2 | GPIO6 | 31 | |
-| IN3 | GPIO20 | 38 | |
-| IN4 | GPIO21 | 40 | |
-| ENB | GPIO13 | 33 | PWM phải — **tháo jumper ENB** |
+| ENA + ENB | GPIO12 | 32 | Nối chung 1 chân, code giữ luôn bật (còn jumper vẫn chạy) |
+| IN1 | GPIO5 | 29 | Bánh trái |
+| IN2 | GPIO6 | 31 | Bánh trái |
+| IN3 | GPIO19 | 35 | Bánh phải |
+| IN4 | GPIO26 | 37 | Bánh phải |
 | GND | GND | 34 | |
 | OUT1/OUT2 | — | — | 2 motor bên trái (nối song song) |
 | OUT3/OUT4 | — | — | 2 motor bên phải (nối song song) |

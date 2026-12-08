@@ -1,8 +1,11 @@
 """Chế độ tự động: đi thẳng, gặp vật cản thì dừng - quét - né (việc 9)."""
+import logging
 import time
 from typing import Callable, Optional
 
 from .protocol import Direction
+
+log = logging.getLogger(__name__)
 
 
 def decide(left_cm: float, right_cm: float, need_cm: float) -> Optional[Direction]:
@@ -45,7 +48,13 @@ class AutoPilot:
         d = self.scanner.front()
         self.last_distance = d
 
-        if d >= cfg.threshold_cm:
+        # Có "độ trễ": đang chạy thì chỉ dừng khi < threshold; đang đứng (vừa né xong)
+        # thì phải thoáng hẳn (>= threshold * clear_factor) mới đi tiếp. Tránh việc cảm biến
+        # dao động quanh ngưỡng làm xe lại lao thẳng vào vật cản.
+        need_front = cfg.threshold_cm if self.state == "cruising" else cfg.threshold_cm * cfg.clear_factor
+        if d >= need_front:
+            if self.state != "cruising":
+                log.info("Phía trước thoáng (%.1f cm) -> đi thẳng", d)
             self.drive.apply(Direction.FORWARD)
             self.state = "cruising"
             return
@@ -55,6 +64,8 @@ class AutoPilot:
         self.state = "scanning"
         left, right = self.scanner.scan_sides()
         choice = decide(left, right, cfg.threshold_cm * cfg.clear_factor)
+        log.info("Vật cản trước %.1f cm | quét: trái %.1f cm, phải %.1f cm -> %s",
+                 d, left, right, choice.value if choice else "không có đường")
 
         if choice is None:
             self.retries += 1

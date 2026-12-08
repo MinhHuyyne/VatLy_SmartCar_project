@@ -1,6 +1,6 @@
 """Bản sao giao thức của car/smartcar/protocol.py — giữ đồng bộ hai bên."""
 
-ALLOWED_CMD_TYPES = {"move", "mode", "config", "heartbeat"}
+ALLOWED_CMD_TYPES = {"move", "mode", "config", "heartbeat", "shutdown"}
 
 
 def topics(car_id: str) -> dict:

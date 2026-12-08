@@ -17,11 +17,12 @@ log = logging.getLogger(__name__)
 
 
 class CarController:
-    def __init__(self, drive, scanner, cfg, publish):
+    def __init__(self, drive, scanner, cfg, publish, power_off=None):
         self.drive = drive
         self.scanner = scanner
         self.cfg = cfg
         self.publish = publish          # publish(kind: str, payload: dict)
+        self.power_off = power_off      # hàm tắt Pi (None = không hỗ trợ, vd. giả lập)
         self.mode = Mode.MANUAL
         self.state = "idle"
         self.distance_cm = None
@@ -128,6 +129,20 @@ class CarController:
                     self.drive.set_speed(s)
                     self.cfg.speed = self.drive.speed
                 self.ack(cid, True)
+
+            elif t == CmdType.SHUTDOWN:
+                if cmd.get("confirm") is not True:
+                    raise ValueError("cần \"confirm\": true")
+                if self.power_off is None:
+                    self.ack(cid, False, "not_supported")
+                    return
+                self.drive.stop()
+                self.mode = Mode.MANUAL
+                self.state = "shutting_down"
+                self.ack(cid, True)
+                self.event("warn", "shutdown",
+                           "Xe đang tắt — chờ đèn xanh trên Pi tắt hẳn (10–15 giây) rồi gạt công tắc pin.")
+                self.power_off()
 
             else:
                 self.ack(cid, False, "unknown_command")

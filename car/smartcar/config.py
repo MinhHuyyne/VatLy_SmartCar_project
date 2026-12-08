@@ -15,12 +15,14 @@ def _env(name, default, cast=str):
 @dataclass
 class Pins:
     """Số chân GPIO theo chuẩn BCM. Xem docs/wiring.md."""
-    ena: int = 12   # PWM bánh trái  (L298N ENA - nhớ tháo jumper)
-    in1: int = 5
+    # Theo dây thực tế trên xe: ENA + ENB nối chung vào GPIO12.
+    # ena == enb  -> chế độ "enable chung": bật GPIO12, chỉnh tốc độ bằng PWM trên IN1..IN4.
+    ena: int = 12   # L298N ENA
+    in1: int = 5    # bánh trái
     in2: int = 6
-    enb: int = 13   # PWM bánh phải  (L298N ENB - nhớ tháo jumper)
-    in3: int = 20
-    in4: int = 21
+    enb: int = 12   # L298N ENB (chung GPIO12 với ENA)
+    in3: int = 19   # bánh phải
+    in4: int = 26
     trig: int = 23  # HC-SR04 TRIG
     echo: int = 24  # HC-SR04 ECHO (QUA MẠCH CHIA ÁP 5V -> 3.3V!)
     servo: int = 18  # SG90 tín hiệu
@@ -31,7 +33,7 @@ class Config:
     car_id: str = field(default_factory=lambda: _env("SMARTCAR_ID", "car01"))
     sim: bool = field(default_factory=lambda: _env("SMARTCAR_SIM", False, bool))
 
-    mqtt_host: str = field(default_factory=lambda: _env("MQTT_HOST", "localhost"))
+    mqtt_host: str = field(default_factory=lambda: _env("MQTT_HOST", "localhost"))  # 1 hoặc nhiều máy, cách nhau ","
     mqtt_port: int = field(default_factory=lambda: _env("MQTT_PORT", 1883, int))
     mqtt_user: str = field(default_factory=lambda: _env("MQTT_USER", ""))
     mqtt_pass: str = field(default_factory=lambda: _env("MQTT_PASS", ""))
@@ -42,6 +44,8 @@ class Config:
     speed: float = field(default_factory=lambda: _env("SPEED", 0.5, float))
     min_duty: float = field(default_factory=lambda: _env("MIN_DUTY", 0.3, float))
     max_duty: float = field(default_factory=lambda: _env("MAX_DUTY", 0.6, float))  # bảo vệ motor TT 3-6V khi dùng pin ~11V
+    # Quay tại chỗ (trái/phải) trên sàn cần lực lớn hơn đi thẳng: dùng duty riêng, không thấp hơn tốc độ đang chọn.
+    turn_duty: float = field(default_factory=lambda: _env("TURN_DUTY", 0.85, float))
     threshold_cm: float = field(default_factory=lambda: _env("THRESHOLD_CM", 25.0, float))
     heartbeat_timeout_s: float = field(default_factory=lambda: _env("HEARTBEAT_TIMEOUT_S", 1.5, float))
     loop_period_s: float = 0.05
@@ -49,7 +53,7 @@ class Config:
 
     # Chế độ tự động
     clear_factor: float = 1.5     # hướng "thoáng" khi khoảng cách >= threshold * clear_factor
-    turn_s: float = 0.45          # thời gian quay tại chỗ khi né
+    turn_s: float = field(default_factory=lambda: _env("TURN_S", 0.6, float))  # thời gian quay tại chỗ khi né
     backup_s: float = 0.5         # thời gian lùi khi cả hai bên bị chặn
     max_retries: int = 2          # số lần lùi + quét lại trước khi báo "blocked"
 
@@ -71,6 +75,11 @@ class Config:
 
     pins: Pins = field(default_factory=Pins)
 
+    @property
+    def mqtt_hosts(self) -> list:
+        """MQTT_HOST có thể ghi nhiều máy, cách nhau dấu phẩy (vd 2 laptop) — xe dùng máy nào đang bật."""
+        return [h.strip() for h in self.mqtt_host.split(",") if h.strip()] or ["localhost"]
+
 
 SPEED_MIN, SPEED_MAX = 0.1, 1.0
 
@@ -90,4 +99,6 @@ def load_config() -> Config:
     cfg.speed = clamp_speed(cfg.speed)
     if not 0 < cfg.min_duty <= cfg.max_duty <= 1:
         raise ValueError("Cần 0 < MIN_DUTY <= MAX_DUTY <= 1")
+    if not 0 < cfg.turn_duty <= 1:
+        raise ValueError("Cần 0 < TURN_DUTY <= 1")
     return cfg

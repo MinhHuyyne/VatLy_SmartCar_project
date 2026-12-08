@@ -2,6 +2,9 @@
         SMARTCAR_SIM=1 python -m smartcar   (giả lập trên laptop)
 """
 import logging
+import subprocess
+import threading
+import time
 
 from .config import load_config
 from .controller import CarController
@@ -31,7 +34,19 @@ def main():
             logging.exception("Không bật được camera — tiếp tục chạy không có camera")
             camera = None
 
-    ctrl = CarController(drive, scanner, cfg, publish=link.publish)
+    def power_off():
+        """Tắt Pi sau 1 giây (cho kịp gửi ack/event). Cần quyền sudo cho poweroff — xem docs/setup-raspberry-pi.md."""
+        def worker():
+            time.sleep(1.0)
+            r = subprocess.run(["sudo", "-n", "/usr/sbin/poweroff"], capture_output=True, text=True)
+            if r.returncode != 0:
+                logging.error("Không tắt được Pi: %s", r.stderr.strip())
+                ctrl.event("error", "shutdown_failed",
+                           "Không tắt được Pi: chưa cấp quyền poweroff (xem hướng dẫn cài đặt).")
+        threading.Thread(target=worker, daemon=True).start()
+
+    ctrl = CarController(drive, scanner, cfg, publish=link.publish,
+                         power_off=None if cfg.sim else power_off)
     link.on_command = ctrl.submit
     link.on_lost = ctrl.on_link_lost
     link.start()

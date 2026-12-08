@@ -3,6 +3,7 @@ import { CameraView } from "./components/CameraView";
 import { DPad } from "./components/DPad";
 import { EventLog } from "./components/EventLog";
 import { ModeSwitch } from "./components/ModeSwitch";
+import { PowerCard } from "./components/PowerCard";
 import { SettingsCard } from "./components/SettingsCard";
 import { StatusBar } from "./components/StatusBar";
 import { TelemetryCard } from "./components/TelemetryCard";
@@ -33,6 +34,10 @@ export default function App() {
           onSpeed={(s) => send({ type: "config", speed: s }, "Cập nhật tốc độ")}
         />
         <EventLog logs={logs} />
+        <PowerCard
+          carOnline={carStatus === "online"}
+          onShutdown={() => send({ type: "shutdown", confirm: true }, "Tắt xe")}
+        />
       </div>
     </main>
   );

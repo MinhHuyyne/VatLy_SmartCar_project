@@ -97,12 +97,16 @@ def _make_handler(frames: _FrameBuffer, max_clients: int):
 
 def guess_ip(towards_host: str) -> str:
     """IP của Pi trong mạng LAN (theo hướng tới broker)."""
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect((towards_host if towards_host not in ("localhost", "127.0.0.1") else "8.8.8.8", 80))
-            return s.getsockname()[0]
-    except OSError:
-        return "127.0.0.1"
+    candidates = [h.strip() for h in towards_host.split(",") if h.strip()
+                  and h.strip() not in ("localhost", "127.0.0.1")] + ["8.8.8.8"]
+    for host in candidates:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect((host, 80))
+                return s.getsockname()[0]
+        except OSError:
+            continue
+    return "127.0.0.1"
 
 
 class CameraStreamer:

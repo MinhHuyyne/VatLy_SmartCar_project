@@ -7,7 +7,8 @@ export type Command =
   | { type: "move"; dir: Direction }
   | { type: "mode"; mode: Mode }
   | { type: "config"; threshold_cm?: number; speed?: number }
-  | { type: "heartbeat" };
+  | { type: "heartbeat" }
+  | { type: "shutdown"; confirm: true };
 
 export interface Telemetry {
   mode: Mode;

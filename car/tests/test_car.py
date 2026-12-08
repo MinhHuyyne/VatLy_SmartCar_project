@@ -141,3 +141,24 @@ def test_speed_to_duty_mapping():
     assert speed_to_duty(1.0, 0.3, 0.6) == 0.6     # 100% -> giới hạn an toàn
     assert speed_to_duty(0.55, 0.3, 0.6) == 0.45   # ở giữa
     assert speed_to_duty(1.0, 0.3, 1.0) == 1.0     # nếu cho phép full điện áp
+
+
+# ---- tắt xe ----
+def test_shutdown_requires_confirm_and_calls_power_off():
+    ctrl, drive, _, sent = make()
+    calls = []
+    ctrl.power_off = lambda: calls.append(1)
+    ctrl.handle({"type": "move", "dir": "forward"})
+    ctrl.handle({"type": "shutdown", "id": "s0"})
+    assert not calls and acks(sent)[-1]["ok"] is False
+    ctrl.handle({"type": "shutdown", "confirm": True, "id": "s1"})
+    assert calls == [1]
+    assert drive.direction == Direction.STOP
+    assert acks(sent)[-1]["id"] == "s1" and acks(sent)[-1]["ok"]
+    assert any(k == "event" and p["code"] == "shutdown" for k, p in sent)
+
+
+def test_shutdown_not_supported_without_power_off():
+    ctrl, _, _, sent = make()
+    ctrl.handle({"type": "shutdown", "confirm": True, "id": "s2"})
+    assert acks(sent)[-1]["ok"] is False and acks(sent)[-1]["error"] == "not_supported"

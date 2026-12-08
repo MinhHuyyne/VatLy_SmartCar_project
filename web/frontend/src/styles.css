@@ -80,6 +80,8 @@ button {
   background: #30363d; color: var(--text); text-decoration: none;
 }
 button:disabled { opacity: .4; cursor: default; }
+.power-btn { width: 100%; padding: 10px; background: var(--bad); color: #fff; font-weight: 600; }
+.power-card .hint { margin-top: 8px; }
 
 /* Máy tính / máy tính bảng: camera bên trái, điều khiển bên phải */
 @media (min-width: 900px) {

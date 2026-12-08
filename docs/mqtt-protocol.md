@@ -21,6 +21,7 @@ Mọi lệnh có `type` và `id` (backend tự sinh nếu thiếu). Xe trả l�
 | `mode` | `mode`: `manual` \| `auto` | `{"type":"mode","mode":"auto","id":"a2"}` |
 | `config` | `threshold_cm` (5–150), `speed` (0.1–1.0 = 10–100%) | `{"type":"config","threshold_cm":30,"id":"a3"}` |
 | `heartbeat` | — | `{"type":"heartbeat"}` (website gửi mỗi 500 ms) |
+| `shutdown` | `confirm`: `true` (bắt buộc) | `{"type":"shutdown","confirm":true,"id":"a4"}` — dừng xe, gửi ack rồi tắt hẳn Pi (`sudo poweroff`) |
 
 **Tốc độ:** `speed` là phần trăm người dùng chọn, không phải điện áp. Xe quy đổi tuyến tính sang duty PWM:
 10% → `MIN_DUTY` (mặc định 0.3, chậm nhất mà motor vẫn quay), 100% → `MAX_DUTY` (mặc định 0.6, bảo vệ motor 3–6V).
@@ -40,6 +41,7 @@ Khi `ok=false`, có thêm `error`:
 | `auto_mode` | Đang ở chế độ tự động, bỏ qua lệnh hướng thủ công |
 | `obstacle` | Vật cản gần hơn ngưỡng, không cho tiến |
 | `unknown_command` | `type` không hợp lệ |
+| `not_supported` | Lệnh `shutdown` khi chạy giả lập (không tắt máy thật) |
 | `bad_request: ...` | Thiếu trường / giá trị sai |
 
 ## Telemetry
@@ -58,6 +60,8 @@ Giá trị `state`: `idle`, `moving_<dir>`, `cruising`, `scanning`, `turning_lef
 | `obstacle_stop` | warn | Thủ công: đang tiến mà gặp vật cản |
 | `heartbeat_lost` | warn | Không nhận heartbeat quá `HEARTBEAT_TIMEOUT_S` → dừng |
 | `blocked` | error | Tự động: lùi + quét lại `max_retries` lần vẫn bị chặn → dừng |
+| `shutdown` | warn | Đã nhận lệnh tắt xe, Pi sẽ tắt sau ~1 giây |
+| `shutdown_failed` | error | Không tắt được Pi (chưa cấp quyền sudo cho `poweroff`) |
 
 ## Camera
 

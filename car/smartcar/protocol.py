@@ -24,6 +24,7 @@ class CmdType(str, Enum):
     MODE = "mode"
     CONFIG = "config"
     HEARTBEAT = "heartbeat"
+    SHUTDOWN = "shutdown"   # tắt hẳn Raspberry Pi (cần "confirm": true)
 
 
 def topics(car_id: str) -> dict:

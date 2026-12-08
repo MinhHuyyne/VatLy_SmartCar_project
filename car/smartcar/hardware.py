@@ -11,12 +11,21 @@ from .protocol import Direction
 class DriveTrain:
     """2 kênh L298N: kênh A = 2 motor bên trái, kênh B = 2 motor bên phải."""
 
-    def __init__(self, pins, speed: float, min_duty: float, max_duty: float):
-        from gpiozero import Motor
+    def __init__(self, pins, speed: float, min_duty: float, max_duty: float, turn_duty: float = 0.85):
+        from gpiozero import DigitalOutputDevice, Motor
 
-        self.left = Motor(forward=pins.in1, backward=pins.in2, enable=pins.ena, pwm=True)
-        self.right = Motor(forward=pins.in3, backward=pins.in4, enable=pins.enb, pwm=True)
+        if pins.ena == pins.enb:
+            # ENA + ENB nối chung 1 chân: giữ chân đó luôn bật, tốc độ chỉnh bằng PWM trên IN1..IN4
+            # (chạy được cả khi còn cắm jumper ENA/ENB trên L298N).
+            self._enable = DigitalOutputDevice(pins.ena, initial_value=True)
+            self.left = Motor(forward=pins.in1, backward=pins.in2, pwm=True)
+            self.right = Motor(forward=pins.in3, backward=pins.in4, pwm=True)
+        else:
+            self._enable = None
+            self.left = Motor(forward=pins.in1, backward=pins.in2, enable=pins.ena, pwm=True)
+            self.right = Motor(forward=pins.in3, backward=pins.in4, enable=pins.enb, pwm=True)
         self.min_duty, self.max_duty = min_duty, max_duty
+        self.turn_duty = turn_duty
         self.speed = clamp_speed(speed)   # 0.1..1.0 (10..100%)
         self.direction = Direction.STOP
 
@@ -26,10 +35,12 @@ class DriveTrain:
             self.left.forward(s); self.right.forward(s)
         elif d == Direction.BACKWARD:
             self.left.backward(s); self.right.backward(s)
-        elif d == Direction.LEFT:      # quay tại chỗ sang trái
-            self.left.backward(s); self.right.forward(s)
+        elif d == Direction.LEFT:      # quay tại chỗ sang trái (cần lực mạnh hơn -> turn_duty)
+            t = max(s, self.turn_duty)
+            self.left.backward(t); self.right.forward(t)
         elif d == Direction.RIGHT:     # quay tại chỗ sang phải
-            self.left.forward(s); self.right.backward(s)
+            t = max(s, self.turn_duty)
+            self.left.forward(t); self.right.backward(t)
         else:
             self.left.stop(); self.right.stop()
             d = Direction.STOP
@@ -72,6 +83,7 @@ class Scanner:
         if angle != self._angle:
             self.servo.angle = angle
             time.sleep(self.settle_s)
+            self.servo.detach()   # thả xung giữ góc -> servo hết rung/kêu khi đứng yên
             self._angle = angle
 
     def center(self):
@@ -92,7 +104,7 @@ class Scanner:
 
 def build(cfg):
     p = cfg.pins
-    drive = DriveTrain(p, cfg.speed, cfg.min_duty, cfg.max_duty)
+    drive = DriveTrain(p, cfg.speed, cfg.min_duty, cfg.max_duty, cfg.turn_duty)
     sensor = Ultrasonic(p.trig, p.echo, cfg.max_distance_cm)
     scanner = Scanner(sensor, p.servo, cfg.side_angle, cfg.servo_settle_s)
     return drive, scanner

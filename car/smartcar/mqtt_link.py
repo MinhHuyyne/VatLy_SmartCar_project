@@ -1,6 +1,8 @@
 """Kết nối MQTT phía xe (việc 7). Dùng paho-mqtt 2.x."""
 import json
 import logging
+import socket
+import threading
 
 import paho.mqtt.client as mqtt
 
@@ -28,10 +30,37 @@ class MqttLink:
         self.client.reconnect_delay_set(min_delay=1, max_delay=5)
 
     def start(self):
-        self.client.connect_async(self.cfg.mqtt_host, self.cfg.mqtt_port, keepalive=5)
+        self.hosts = self.cfg.mqtt_hosts
+        self.host = self.hosts[0]
+        self._stopping = threading.Event()
+        self.client.connect_async(self.host, self.cfg.mqtt_port, keepalive=5)
         self.client.loop_start()
+        if len(self.hosts) > 1:
+            threading.Thread(target=self._supervise, daemon=True, name="mqtt-host").start()
+
+    def _reachable(self, host: str) -> bool:
+        try:
+            with socket.create_connection((host, self.cfg.mqtt_port), timeout=1.5):
+                return True
+        except OSError:
+            return False
+
+    def _supervise(self):
+        """Nhiều broker: khi đang mất kết nối, tìm máy nào đang mở cổng MQTT thì chuyển sang máy đó."""
+        while not self._stopping.wait(3):
+            if self.client.is_connected():
+                continue
+            for h in self.hosts:
+                if self._reachable(h):
+                    if h != self.host:
+                        log.info("Chuyển broker MQTT sang %s", h)
+                        self.host = h
+                        self.client.connect_async(h, self.cfg.mqtt_port, keepalive=5)
+                    break
 
     def stop(self):
+        if hasattr(self, "_stopping"):
+            self._stopping.set()
         self.client.publish(self.t["camera"], json.dumps({"enabled": False}), qos=1, retain=True)
         self.client.publish(self.t["status"], "offline", qos=1, retain=True)
         self.client.loop_stop()

@@ -23,6 +23,12 @@
    journalctl -u smartcar -f      # xem log
    ```
 
+**Cho phép nút "Tắt xe" trên website** (chạy 1 lần; thay `iot` bằng user của Pi):
+```bash
+echo 'iot ALL=(root) NOPASSWD: /usr/sbin/poweroff' | sudo tee /etc/sudoers.d/smartcar-poweroff
+sudo chmod 440 /etc/sudoers.d/smartcar-poweroff && sudo visudo -cf /etc/sudoers.d/smartcar-poweroff
+```
+
 **(Tuỳ chọn) chạy broker ngay trên Pi:** `sudo apt install -y mosquitto` rồi thêm `listener 1883` + `allow_anonymous true` vào `/etc/mosquitto/conf.d/smartcar.conf`, `sudo systemctl restart mosquitto`.
 
 **Kiểm tra camera** (đã cắm cáp CSI, khởi động lại Pi):
