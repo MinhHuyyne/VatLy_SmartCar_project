@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import socket
+import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -17,7 +18,7 @@ import paho.mqtt.client as mqtt
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
-from . import cloud
+from . import cloud, notify
 from .protocol import ALLOWED_CMD_TYPES, topics
 
 log = logging.getLogger("backend")
@@ -84,9 +85,18 @@ def on_message(client, userdata, msg):
         hub.last[kind] = data
     hub.push_threadsafe({"kind": kind, "data": data})
     cloud.on_car_message(kind, data, sent_cmds)
+    notify.on_car_message(kind, data)
 
 
 mq.on_connect, mq.on_disconnect, mq.on_message = on_connect, on_disconnect, on_message
+
+
+def on_alert_sent(key: str, text: str, ok: bool):
+    """Ghi lại mỗi lần gửi cảnh báo Telegram: hiện trong nhật ký website + lưu lên cloud."""
+    msg = f"📱 Đã gửi cảnh báo về điện thoại: {text}" if ok else f"Không gửi được cảnh báo Telegram ({key})"
+    ev = {"level": "info" if ok else "warn", "code": "telegram_sent" if ok else "telegram_failed", "msg": msg}
+    hub.push_threadsafe({"kind": "event", "data": {**ev, "ts": time.time()}})
+    cloud.record("events", ev)
 
 
 def lan_urls() -> list[str]:
@@ -112,6 +122,7 @@ async def lifespan(app: FastAPI):
     hub.loop = asyncio.get_running_loop()
     task = asyncio.create_task(hub.broadcaster())
     cloud.start()
+    notify.start(on_alert_sent)
     mq.connect_async(MQTT_HOST, MQTT_PORT, keepalive=10)
     mq.loop_start()
     log.info("MQTT -> %s:%s, car=%s", MQTT_HOST, MQTT_PORT, CAR_ID)

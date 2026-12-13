@@ -126,13 +126,22 @@ def test_config_validation():
 
 def test_speed_range_10_to_100_percent():
     ctrl, drive, _, sent = make()
-    for ok in (0.1, 0.55, 1.0):
-        ctrl.handle({"type": "config", "speed": ok, "id": "s"})
+    for i, ok in enumerate((0.1, 0.55, 1.0)):
+        ctrl.handle({"type": "config", "speed": ok, "id": f"s{i}"})
         assert acks(sent)[-1]["ok"] and drive.speed == ok
-    for bad in (0.05, 1.5, 0):
-        ctrl.handle({"type": "config", "speed": bad, "id": "b"})
+    for i, bad in enumerate((0.05, 1.5, 0)):
+        ctrl.handle({"type": "config", "speed": bad, "id": f"b{i}"})
         assert acks(sent)[-1]["ok"] is False
     assert drive.speed == 1.0
+
+
+def test_duplicate_command_id_is_not_executed_twice():
+    ctrl, drive, _, sent = make()
+    ctrl.handle({"type": "move", "dir": "forward", "id": "dup"})
+    ctrl.handle({"type": "move", "dir": "stop", "id": "x"})
+    ctrl.handle({"type": "move", "dir": "forward", "id": "dup"})  # QoS 1 gửi lại
+    assert drive.direction == Direction.STOP
+    assert acks(sent)[-1]["id"] == "dup" and acks(sent)[-1]["ok"]
 
 
 def test_speed_to_duty_mapping():

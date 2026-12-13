@@ -19,7 +19,7 @@ Mọi lệnh có `type` và `id` (backend tự sinh nếu thiếu). Xe trả l�
 |---|---|---|
 | `move` | `dir`: `forward` \| `backward` \| `left` \| `right` \| `stop` | `{"type":"move","dir":"forward","id":"a1"}` |
 | `mode` | `mode`: `manual` \| `auto` | `{"type":"mode","mode":"auto","id":"a2"}` |
-| `config` | `threshold_cm` (5–150), `speed` (0.1–1.0 = 10–100%) | `{"type":"config","threshold_cm":30,"id":"a3"}` |
+| `config` | `threshold_cm` (5–100), `speed` (0.1–1.0 = 10–100%) | `{"type":"config","threshold_cm":30,"id":"a3"}` |
 | `heartbeat` | — | `{"type":"heartbeat"}` (website gửi mỗi 500 ms) |
 | `shutdown` | `confirm`: `true` (bắt buộc) | `{"type":"shutdown","confirm":true,"id":"a4"}` — dừng xe, gửi ack rồi tắt hẳn Pi (`sudo poweroff`) |
 

@@ -82,6 +82,8 @@ class AutoPilot:
             return
 
         self.retries = 0
+        self.notify("info", "obstacle_avoid",
+                    f"Phát hiện vật cản ở {d} cm → rẽ {'trái' if choice == Direction.LEFT else 'phải'}")
         self.state = f"turning_{choice.value}"
         self.drive.apply(choice)
         self._wait(cfg.turn_s)

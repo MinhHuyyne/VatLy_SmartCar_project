@@ -8,6 +8,7 @@
 import logging
 import queue
 import time
+from collections import OrderedDict
 
 from .autopilot import AutoPilot
 from .config import SPEED_MAX, SPEED_MIN
@@ -30,6 +31,7 @@ class CarController:
         self._cmds: "queue.Queue[dict]" = queue.Queue()
         self._running = False
         self._last_telemetry = 0.0
+        self._seen_ids: "OrderedDict[str, dict]" = OrderedDict()  # mã lệnh đã xử lý -> ack, để bỏ lệnh trùng (QoS 1 gửi lại)
         self.autopilot = AutoPilot(drive, scanner, cfg, notify=self.event,
                                    should_abort=lambda: not self._cmds.empty())
 
@@ -94,6 +96,10 @@ class CarController:
             return
 
         self.last_heartbeat = now
+        if cid is not None and cid in self._seen_ids:
+            # Lệnh trùng do MQTT QoS 1 gửi lại: không thực hiện lần nữa, chỉ gửi lại ack cũ
+            self.publish("ack", self._seen_ids[cid])
+            return
         try:
             if t == CmdType.MODE:
                 new_mode = Mode(cmd["mode"])
@@ -119,8 +125,8 @@ class CarController:
             elif t == CmdType.CONFIG:
                 if "threshold_cm" in cmd:
                     v = float(cmd["threshold_cm"])
-                    if not 5 <= v <= 150:
-                        raise ValueError("threshold_cm phải trong [5, 150]")
+                    if not 5 <= v <= 100:
+                        raise ValueError("threshold_cm phải trong [5, 100]")
                     self.cfg.threshold_cm = v
                 if "speed" in cmd:
                     s = float(cmd["speed"])
@@ -165,6 +171,10 @@ class CarController:
         payload = {"id": cmd_id, "ok": ok, **self.snapshot()}
         if error:
             payload["error"] = error
+        if cmd_id is not None:
+            self._seen_ids[cmd_id] = payload
+            while len(self._seen_ids) > 200:
+                self._seen_ids.popitem(last=False)
         self.publish("ack", payload)
 
     def event(self, level: str, code: str, msg: str):
