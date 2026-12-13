@@ -14,9 +14,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import paho.mqtt.client as mqtt
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
+from . import cloud
 from .protocol import ALLOWED_CMD_TYPES, topics
 
 log = logging.getLogger("backend")
@@ -56,6 +57,7 @@ class Hub:
 
 
 hub = Hub()
+sent_cmds: dict[str, dict] = {}  # id -> lệnh, để ghép với ack khi lưu lịch sử lên cloud
 mq = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"smartcar-backend-{uuid.uuid4().hex[:6]}")
 
 
@@ -81,6 +83,7 @@ def on_message(client, userdata, msg):
     if kind in hub.last:
         hub.last[kind] = data
     hub.push_threadsafe({"kind": kind, "data": data})
+    cloud.on_car_message(kind, data, sent_cmds)
 
 
 mq.on_connect, mq.on_disconnect, mq.on_message = on_connect, on_disconnect, on_message
@@ -108,6 +111,7 @@ def lan_urls() -> list[str]:
 async def lifespan(app: FastAPI):
     hub.loop = asyncio.get_running_loop()
     task = asyncio.create_task(hub.broadcaster())
+    cloud.start()
     mq.connect_async(MQTT_HOST, MQTT_PORT, keepalive=10)
     mq.loop_start()
     log.info("MQTT -> %s:%s, car=%s", MQTT_HOST, MQTT_PORT, CAR_ID)
@@ -134,6 +138,20 @@ def health():
     return {"broker_connected": hub.broker_connected, "car_status": hub.last["status"], "car_id": CAR_ID}
 
 
+@app.get("/api/history")
+async def get_history(kind: str = "events", limit: int = 30):
+    """Lịch sử lưu trên Firebase. kind: events | commands | status | telemetry."""
+    if kind not in cloud.KINDS:
+        raise HTTPException(400, f"kind phải là một trong {cloud.KINDS}")
+    if not cloud.enabled:
+        return {"enabled": False, "items": []}
+    try:
+        items = await asyncio.to_thread(cloud.history, kind, max(1, min(limit, 200)))
+    except Exception as e:
+        raise HTTPException(502, f"Không đọc được Firebase: {e}")
+    return {"enabled": True, "items": items}
+
+
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     await ws.accept()
@@ -153,6 +171,10 @@ async def ws_endpoint(ws: WebSocket):
                 continue
             cmd.setdefault("id", uuid.uuid4().hex[:8])
             mq.publish(T["cmd"], json.dumps(cmd), qos=1)
+            if cloud.enabled:
+                sent_cmds[cmd["id"]] = cmd
+                if len(sent_cmds) > 500:  # lệnh không có ack (xe offline) -> bỏ bớt
+                    sent_cmds.pop(next(iter(sent_cmds)))
             await ws.send_text(json.dumps({"kind": "sent", "data": {"id": cmd["id"]}}))
     except WebSocketDisconnect:
         pass

@@ -52,6 +52,14 @@ VatLy_SmartCar/
 
 ## Chạy nhanh (không cần xe)
 
+Cách gọn nhất — broker + backend + xe giả lập trong Docker:
+
+```bash
+docker compose --profile sim up --build   # mở http://localhost:8000
+```
+
+Hoặc chạy xe giả lập bằng Python:
+
 ```bash
 # 1. Broker + backend
 docker compose up --build              # mở http://localhost:8000
@@ -100,8 +108,17 @@ cd web/frontend && npm run typecheck               # kiểm tra kiểu TypeScrip
 
 GitHub Actions tự chạy test mỗi lần push (`.github/workflows/ci.yml`).
 
+## Lưu lịch sử lên cloud (Firebase)
+
+Backend ghi cảnh báo, lệnh, trạng thái online/offline và dữ liệu cảm biến (5 giây/lần) lên
+Firebase Realtime Database; website xem lại ở khung **Lịch sử (cloud)**. Bật bằng `FIREBASE_URL`
+trong `web/backend/.env` (không commit file này). Xem [docs/cloud-firebase.md](docs/cloud-firebase.md).
+
 ## Tài liệu
 
+- [Hướng dẫn cài đặt & vận hành (Word)](docs/HuongDan_Setup_SmartCar.docx)
+- [Cập nhật code lên xe](docs/cap-nhat-xe.md)
+- [Lưu lịch sử lên Firebase](docs/cloud-firebase.md)
 - [Điều khiển bằng điện thoại](docs/phone.md)
 - [Kiến trúc hệ thống](docs/architecture.md)
 - [Bảng lệnh & dữ liệu MQTT](docs/mqtt-protocol.md)

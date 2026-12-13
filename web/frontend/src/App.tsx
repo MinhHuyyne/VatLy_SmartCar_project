@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { CameraView } from "./components/CameraView";
 import { DPad } from "./components/DPad";
 import { EventLog } from "./components/EventLog";
+import { HistoryCard } from "./components/HistoryCard";
 import { ModeSwitch } from "./components/ModeSwitch";
 import { PowerCard } from "./components/PowerCard";
 import { SettingsCard } from "./components/SettingsCard";
@@ -34,6 +35,7 @@ export default function App() {
           onSpeed={(s) => send({ type: "config", speed: s }, "Cập nhật tốc độ")}
         />
         <EventLog logs={logs} />
+        <HistoryCard />
         <PowerCard
           carOnline={carStatus === "online"}
           onShutdown={() => send({ type: "shutdown", confirm: true }, "Tắt xe")}

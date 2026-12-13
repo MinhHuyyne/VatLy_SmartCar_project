@@ -16,15 +16,22 @@ services:
       MQTT_HOST: mosquitto
       MQTT_PORT: 1883
       SMARTCAR_ID: car01
+    # FIREBASE_URL, TELEMETRY_EVERY_S... đặt trong web/backend/.env (không bắt buộc)
+    env_file:
+      - path: ./web/backend/.env
+        required: false
     ports: ["8000:8000"]
     depends_on: [mosquitto]
     restart: unless-stopped
 
-  # Xe giả lập — bỏ comment để test web khi chưa có xe thật
-  # car-sim:
-  #   image: python:3.12-slim
-  #   working_dir: /car
-  #   volumes: ["./car:/car"]
-  #   environment: { SMARTCAR_SIM: "1", MQTT_HOST: mosquitto, SMARTCAR_ID: car01 }
-  #   command: sh -c "pip install -q paho-mqtt && python -m smartcar"
-  #   depends_on: [mosquitto]
+  # Xe giả lập — để thử web / Firebase khi chưa có xe thật:
+  #   docker compose --profile sim up --build
+  # (không thêm --profile sim thì service này không chạy)
+  car-sim:
+    profiles: ["sim"]
+    image: python:3.12-slim
+    working_dir: /car
+    volumes: ["./car:/car:ro"]
+    environment: { SMARTCAR_SIM: "1", MQTT_HOST: mosquitto, SMARTCAR_ID: car01, PYTHONDONTWRITEBYTECODE: "1", PYTHONUNBUFFERED: "1" }
+    command: sh -c "pip install -q paho-mqtt && python -m smartcar"
+    depends_on: [mosquitto]
