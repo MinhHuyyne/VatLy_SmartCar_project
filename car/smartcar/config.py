@@ -74,9 +74,9 @@ class Config:
     servo_min_pulse: float = field(default_factory=lambda: _env("SERVO_MIN_PULSE", 0.0005, float))
     servo_max_pulse: float = field(default_factory=lambda: _env("SERVO_MAX_PULSE", 0.0024, float))
     servo_settle_s: float = field(default_factory=lambda: _env("SERVO_SETTLE_S", 0.2, float))
-    # Quay nhẹ: mỗi bước SERVO_STEP_DEG độ, nghỉ SERVO_STEP_S giây (35° ≈ 0.2 s)
-    servo_step_deg: float = field(default_factory=lambda: _env("SERVO_STEP_DEG", 5.0, float))
-    servo_step_s: float = field(default_factory=lambda: _env("SERVO_STEP_S", 0.03, float))
+    # Quay chậm: mỗi bước SERVO_STEP_DEG độ, nghỉ SERVO_STEP_S giây (mặc định 2°/0.04 s -> 35° ≈ 0.7 s)
+    servo_step_deg: float = field(default_factory=lambda: _env("SERVO_STEP_DEG", 2.0, float))
+    servo_step_s: float = field(default_factory=lambda: _env("SERVO_STEP_S", 0.04, float))
     max_distance_cm: float = 200.0
 
     # Camera OV5647 (luồng MJPEG qua HTTP, xem camera.py)

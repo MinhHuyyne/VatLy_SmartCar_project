@@ -249,3 +249,22 @@ def test_sim_scanner_scan_angles():
     drive, scanner = build(cfg)
     r = scanner.scan_angles(cfg.scan_angles)
     assert [a for a, _ in r] == cfg.scan_angles and all(c > 0 for _, c in r)
+
+
+def test_heartbeat_does_not_abort_auto_turn():
+    # Lỗi cũ: heartbeat 500 ms/lần nằm trong hàng đợi -> tự động tưởng có lệnh mới -> huỷ mọi cú rẽ
+    ctrl, drive, _, sent = make(front=10, left=100, right=20)
+    ctrl.handle({"type": "mode", "mode": "auto"})
+    ctrl.submit({"type": "heartbeat"})
+    ctrl.cfg.min_turn_s = 0.05
+    ctrl.tick()
+    assert any(k == "event" and p["code"] == "turn_done" for k, p in sent)
+
+
+def test_real_command_still_aborts_turn():
+    ctrl, drive, _, sent = make(front=10, left=100, right=20)
+    ctrl.handle({"type": "mode", "mode": "auto"})
+    ctrl.submit({"type": "mode", "mode": "manual"})
+    ctrl.cfg.min_turn_s = 0.5
+    ctrl.tick()
+    assert not any(k == "event" and p["code"] == "turn_done" for k, p in sent)

@@ -37,6 +37,11 @@ class CarController:
 
     # ---- gọi từ luồng MQTT (thread-safe) ----
     def submit(self, cmd: dict):
+        if cmd.get("type") == CmdType.HEARTBEAT:
+            # Heartbeat (500 ms/lần) chỉ cập nhật thời điểm, KHÔNG xếp hàng: nếu xếp hàng thì hàng đợi
+            # không bao giờ rỗng -> chế độ tự động tưởng có lệnh mới và huỷ mọi cú rẽ/lùi.
+            self.last_heartbeat = time.monotonic()
+            return
         self._cmds.put(cmd)
 
     def on_link_lost(self):
