@@ -268,3 +268,28 @@ def test_real_command_still_aborts_turn():
     ctrl.cfg.min_turn_s = 0.5
     ctrl.tick()
     assert not any(k == "event" and p["code"] == "turn_done" for k, p in sent)
+
+
+def test_turn_duty_follows_speed_slider():
+    from smartcar.config import turn_speed_to_duty
+    assert turn_speed_to_duty(0.1, 0.45, 0.7) == 0.45      # 10%  -> quay chậm nhất
+    assert turn_speed_to_duty(1.0, 0.45, 0.7) == 0.7       # 100% -> quay nhanh nhất
+    lo, mid, hi = (turn_speed_to_duty(v, 0.45, 0.7) for v in (0.2, 0.5, 0.9))
+    assert lo < mid < hi                                    # biến thiên theo thanh tốc độ
+
+
+def test_auto_turn_uses_fixed_duty():
+    calls = []
+
+    class RecDrive(SimDrive):
+        def apply(self, d, turn_duty=None):
+            calls.append((d, turn_duty))
+            super().apply(d)
+
+    cfg = Config()
+    cfg.turn_90_s, cfg.min_turn_s, cfg.backup_s = 0.0001, 0.0, 0.0
+    drive = RecDrive(cfg.speed)
+    ctrl = CarController(drive, FakeScanner(front=10, left=100, right=20), cfg, publish=lambda k, p: None)
+    ctrl.handle({"type": "mode", "mode": "auto"})
+    ctrl.tick()
+    assert (Direction.LEFT, cfg.auto_turn_duty) in calls

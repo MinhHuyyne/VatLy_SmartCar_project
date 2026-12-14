@@ -4,15 +4,15 @@ Chỉ import gpiozero bên trong hàm để code còn lại chạy được trê
 """
 import time
 
-from .config import clamp_speed, speed_to_duty
+from .config import clamp_speed, speed_to_duty, turn_speed_to_duty
 from .protocol import Direction
 
 
 class DriveTrain:
     """2 kênh L298N: kênh A = 2 motor bên trái, kênh B = 2 motor bên phải."""
 
-    def __init__(self, pins, speed: float, min_duty: float, max_duty: float, turn_duty: float = 0.85,
-                 turn_min_duty: float = 0.75):
+    def __init__(self, pins, speed: float, min_duty: float, max_duty: float, turn_duty: float = 0.7,
+                 turn_min_duty: float = 0.45):
         from gpiozero import DigitalOutputDevice, Motor
 
         if pins.ena == pins.enb:
@@ -31,11 +31,11 @@ class DriveTrain:
         self.speed = clamp_speed(speed)   # 0.1..1.0 (10..100%)
         self.direction = Direction.STOP
 
-    def apply(self, d: Direction):
+    def apply(self, d: Direction, turn_duty: float = None):
         s = speed_to_duty(self.speed, self.min_duty, self.max_duty)  # duty PWM thực tế
-        # Quay tại chỗ cần lực mạnh hơn: nhân theo tỉ lệ để vẫn đổi theo tốc độ (Max -> turn_duty)
-        # nhưng không thấp hơn turn_min_duty, nếu không xe rẽ không nổi trên sàn
-        t = min(1.0, max(self.turn_min_duty, round(s * self.turn_duty / self.max_duty, 3)))
+        # Quay tại chỗ: thang riêng TURN_MIN_DUTY..TURN_DUTY, đi theo thanh tốc độ.
+        # turn_duty truyền vào (chế độ tự động) thì dùng đúng giá trị đó.
+        t = turn_duty if turn_duty is not None else turn_speed_to_duty(self.speed, self.turn_min_duty, self.turn_duty)
         if d == Direction.FORWARD:
             self.left.forward(s); self.right.forward(s)
         elif d == Direction.BACKWARD:

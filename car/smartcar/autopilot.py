@@ -116,7 +116,7 @@ class AutoPilot:
         # Servo chỉ về hướng đã chọn, xe quay đúng góc đó
         self._look(angle)
         self.state = f"turning_{direction.value}"
-        self.drive.apply(direction)
+        self.drive.apply(direction, turn_duty=cfg.auto_turn_duty)  # duty cố định -> TURN_90_S đúng góc
         finished = self._wait(seconds)
         self.drive.stop()
         # Xe quay xong -> servo về 0°

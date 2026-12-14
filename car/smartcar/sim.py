@@ -14,7 +14,7 @@ class SimDrive:
         self.direction = Direction.STOP
         self.history = []
 
-    def apply(self, d: Direction):
+    def apply(self, d: Direction, turn_duty: float = None):
         if d != self.direction:
             self.history.append(d)
         self.direction = d

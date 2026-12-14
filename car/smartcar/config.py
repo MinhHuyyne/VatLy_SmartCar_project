@@ -46,9 +46,12 @@ class Config:
     speed: float = field(default_factory=lambda: _env("SPEED", 0.5, float))
     min_duty: float = field(default_factory=lambda: _env("MIN_DUTY", 0.3, float))
     max_duty: float = field(default_factory=lambda: _env("MAX_DUTY", 0.6, float))  # bảo vệ motor TT 3-6V khi dùng pin ~11V
-    # Quay tại chỗ (trái/phải) trên sàn cần lực lớn hơn đi thẳng: dùng duty riêng, không thấp hơn tốc độ đang chọn.
-    turn_duty: float = field(default_factory=lambda: _env("TURN_DUTY", 0.85, float))
-    turn_min_duty: float = field(default_factory=lambda: _env("TURN_MIN_DUTY", 0.75, float))  # rẽ yếu nhất vẫn quay được
+    # Quay tại chỗ (trái/phải) cần lực lớn hơn đi thẳng nên có thang riêng, vẫn ĐI THEO thanh tốc độ:
+    # tốc độ 10% -> TURN_MIN_DUTY (yếu nhất mà xe vẫn quay được trên sàn), 100% -> TURN_DUTY.
+    turn_duty: float = field(default_factory=lambda: _env("TURN_DUTY", 0.7, float))
+    turn_min_duty: float = field(default_factory=lambda: _env("TURN_MIN_DUTY", 0.45, float))
+    # Chế độ tự động quay với duty CỐ ĐỊNH (không theo thanh tốc độ) để TURN_90_S luôn đúng góc
+    auto_turn_duty: float = field(default_factory=lambda: _env("AUTO_TURN_DUTY", 0.55, float))
     threshold_cm: float = field(default_factory=lambda: _env("THRESHOLD_CM", 25.0, float))
     heartbeat_timeout_s: float = field(default_factory=lambda: _env("HEARTBEAT_TIMEOUT_S", 1.5, float))
     loop_period_s: float = 0.05
@@ -115,6 +118,11 @@ def clamp_speed(s: float) -> float:
     return round(max(SPEED_MIN, min(SPEED_MAX, s)), 3)
 
 
+def turn_speed_to_duty(speed: float, turn_min_duty: float, turn_duty: float) -> float:
+    """Duty khi quay tại chỗ: 10% -> turn_min_duty, 100% -> turn_duty, tuyến tính ở giữa."""
+    return speed_to_duty(speed, turn_min_duty, turn_duty)
+
+
 def speed_to_duty(speed: float, min_duty: float, max_duty: float) -> float:
     """10% -> min_duty, 100% -> max_duty, tuyến tính ở giữa."""
     t = (clamp_speed(speed) - SPEED_MIN) / (SPEED_MAX - SPEED_MIN)
@@ -126,8 +134,10 @@ def load_config() -> Config:
     cfg.speed = clamp_speed(cfg.speed)
     if not 0 < cfg.min_duty <= cfg.max_duty <= 1:
         raise ValueError("Cần 0 < MIN_DUTY <= MAX_DUTY <= 1")
-    if not 0 < cfg.turn_duty <= 1:
-        raise ValueError("Cần 0 < TURN_DUTY <= 1")
+    if not 0 < cfg.turn_min_duty <= cfg.turn_duty <= 1:
+        raise ValueError("Cần 0 < TURN_MIN_DUTY <= TURN_DUTY <= 1")
+    if not 0 < cfg.auto_turn_duty <= 1:
+        raise ValueError("Cần 0 < AUTO_TURN_DUTY <= 1")
     if cfg.turn_90_s <= 0:
         raise ValueError("Cần TURN_90_S > 0")
     cfg.scan_angles  # kiểm tra SCAN_ANGLES đọc được
