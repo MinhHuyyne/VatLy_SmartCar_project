@@ -1,4 +1,9 @@
-"""Chế độ tự động: đi thẳng, gặp vật cản thì dừng - quét - né (việc 9)."""
+"""Chế độ tự động: đi thẳng, gặp vật cản thì dừng - quét - né (việc 9).
+
+Né theo góc servo: servo quét nhiều góc, chọn hướng thoáng lệch ít nhất; servo chỉ về hướng đó,
+xe quay tại chỗ đúng góc ấy (theo thời gian TURN_90_S), xe quay xong thì servo về 0° rồi mới
+ghi log + gửi event `turn_done` (backend lưu lên cloud).
+"""
 import logging
 import time
 from typing import Callable, Optional
@@ -15,6 +20,19 @@ def decide(left_cm: float, right_cm: float, need_cm: float) -> Optional[Directio
     if not options:
         return None
     return max(options, key=lambda o: o[0])[1]
+
+
+def choose_angle(readings, need_cm: float):
+    """readings = [(góc, cm), ...]. Chọn hướng thoáng (>= need_cm) lệch ít nhất so với phía trước;
+    hai hướng lệch bằng nhau thì lấy hướng xa hơn. None nếu không hướng nào thoáng."""
+    clear = [(a, d) for a, d in readings if d >= need_cm]
+    if not clear:
+        return None
+    return min(clear, key=lambda x: (abs(x[0]), -x[1]))
+
+
+def turn_seconds(angle: float, turn_90_s: float, min_turn_s: float) -> float:
+    return max(min_turn_s, abs(angle) / 90.0 * turn_90_s)
 
 
 class AutoPilot:
@@ -60,13 +78,15 @@ class AutoPilot:
             self.retries = 0      # chỉ coi là "thoát" khi thật sự đi thẳng được
             return
 
-        # Gặp vật cản
+        # Gặp vật cản: dừng, servo quét các góc
         self.drive.stop()
         self.state = "scanning"
-        left, right = self.scanner.scan_sides()
-        choice = decide(left, right, cfg.threshold_cm * cfg.clear_factor)
-        log.info("Vật cản trước %.1f cm | quét: trái %.1f cm, phải %.1f cm -> %s",
-                 d, left, right, choice.value if choice else "không có đường")
+        readings = self._scan()
+        need = cfg.threshold_cm * cfg.clear_factor
+        choice = choose_angle(readings, need)
+        log.info("Vật cản trước %.1f cm | quét: %s -> %s", d,
+                 ", ".join(f"{a:+.0f}°={c:.0f}cm" for a, c in readings),
+                 f"{choice[0]:+.0f}°" if choice else "không có đường")
 
         # Mỗi lần gặp vật cản mà chưa đi thẳng lại được đều tính là 1 lần thử
         # (kể cả khi đã rẽ: xe rẽ không nổi / kẹt góc thì vẫn tiến tới "blocked").
@@ -75,21 +95,54 @@ class AutoPilot:
             self.blocked = True
             self.state = "blocked"
             self.drive.stop()
+            self.scanner.center()
+            best = max(readings, key=lambda x: x[1]) if readings else (0, 0)
             self.notify("error", "blocked",
-                        f"Không tìm được đường (trước {d} cm, trái {left} cm, phải {right} cm). Xe đã dừng.")
+                        f"Không tìm được đường (trước {d} cm, xa nhất {best[1]} cm ở {best[0]:+.0f}°). Xe đã dừng.")
             return
 
         if choice is None:
+            self.scanner.center()
             self.state = "reversing"
             self.drive.apply(Direction.BACKWARD)
             self._wait(cfg.backup_s)
             self.drive.stop()
             return
 
-        self.notify("info", "obstacle_avoid",
-                    f"Phát hiện vật cản ở {d} cm → rẽ {'trái' if choice == Direction.LEFT else 'phải'}")
-        self.state = f"turning_{choice.value}"
-        self.drive.apply(choice)
-        self._wait(cfg.turn_s)
+        angle, clear_cm = choice
+        direction = Direction.LEFT if angle > 0 else Direction.RIGHT
+        seconds = turn_seconds(angle, cfg.turn_90_s, cfg.min_turn_s)
+
+        # Servo chỉ về hướng đã chọn, xe quay đúng góc đó
+        self._look(angle)
+        self.state = f"turning_{direction.value}"
+        self.drive.apply(direction)
+        finished = self._wait(seconds)
         self.drive.stop()
+        # Xe quay xong -> servo về 0°
+        self.scanner.center()
+        if not finished:
+            log.info("Đang rẽ thì có lệnh mới -> bỏ dở, không ghi log")
+            return
+
+        # Rẽ xong mới ghi log + gửi lên web/cloud
+        side = "trái" if angle > 0 else "phải"
+        msg = f"Đã rẽ {side} {abs(angle):.0f}° (vật cản {d} cm → hướng mới {clear_cm} cm)"
+        log.info("[RẼ] %s", msg)
+        self.notify("info", "turn_done", msg, data={
+            "angle": angle, "side": "left" if angle > 0 else "right",
+            "obstacle_cm": d, "clear_cm": clear_cm, "turn_s": round(seconds, 2),
+            "scan": [[a, c] for a, c in readings],
+        })
         # Vòng lặp sau sẽ đo lại phía trước rồi mới đi tiếp.
+
+    def _scan(self):
+        """[(góc, cm)] từ trái sang phải. Scanner cũ chỉ có scan_sides() thì dùng 2 góc ±side_angle."""
+        if hasattr(self.scanner, "scan_angles"):
+            return list(self.scanner.scan_angles(self.cfg.scan_angles))
+        left, right = self.scanner.scan_sides()
+        return [(self.cfg.side_angle, left), (-self.cfg.side_angle, right)]
+
+    def _look(self, angle: float):
+        if hasattr(self.scanner, "look"):
+            self.scanner.look(angle)

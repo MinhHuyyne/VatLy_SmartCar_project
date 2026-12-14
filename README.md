@@ -15,7 +15,8 @@ Xe robot 4 bánh dùng **Raspberry Pi Zero 2 W**, driver **L298N**, cảm biến
 
 - **Thủ công** — điều khiển tiến / lùi / trái / phải / dừng từ website trên điện thoại.
 - **Camera** — xem hình trực tiếp từ camera OV5647 trên website, kèm khoảng cách và chế độ đè lên hình.
-- **Tự động** — tự đi thẳng, gặp vật cản thì dừng, quét trái–phải, chọn hướng thoáng; bị chặn thì lùi và quét lại, vẫn không có đường thì dừng và báo lên web.
+- **Tự động** — tự đi thẳng, gặp vật cản thì dừng; servo quét nhiều góc, chọn hướng thoáng lệch ít nhất, servo chỉ về hướng đó và **xe quay đúng góc ấy**; quay xong servo về 0° rồi mới ghi log `turn_done` (lưu lên cloud). Bị chặn thì lùi và quét lại, vẫn không có đường thì dừng và báo lên web.
+- **Đổi mạng** — nút cạnh chữ *Smart Car*: 📡 `XE-PI` (Pi tự phát WiFi) ⇄ 📶 hotspot (vd `Ktoxz`), qua Pi Manager trên Pi.
 
 Lệnh và trạng thái truyền qua **MQTT**: `Website ⇄ Backend ⇄ Mosquitto ⇄ Raspberry Pi`.
 
@@ -110,8 +111,9 @@ GitHub Actions tự chạy test mỗi lần push (`.github/workflows/ci.yml`).
 
 ## Lưu lịch sử lên cloud (Firebase)
 
-Backend ghi cảnh báo, lệnh, trạng thái online/offline và dữ liệu cảm biến (5 giây/lần) lên
-Firebase Realtime Database; website xem lại ở khung **Lịch sử (cloud)**. Bật bằng `FIREBASE_URL`
+Backend ghi cảnh báo, lệnh, trạng thái online/offline, dữ liệu cảm biến (5 giây/lần) và **mỗi lần rẽ ở chế độ tự động** lên
+Firebase Realtime Database; website xem lại ở khung **Lịch sử (cloud)** (tab *Rẽ*). Khi không có Internet (Pi đang phát `XE-PI`)
+bản ghi được giữ trong `web/backend/cloud_pending.jsonl` và tự gửi lên khi Pi vào hotspot. Bật bằng `FIREBASE_URL`
 trong `web/backend/.env` (không commit file này). Xem [docs/cloud-firebase.md](docs/cloud-firebase.md).
 
 ## Tài liệu

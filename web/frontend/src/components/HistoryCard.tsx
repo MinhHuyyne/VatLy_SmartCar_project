@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 
-type Kind = "events" | "commands" | "telemetry" | "status";
+type Kind = "events" | "turns" | "commands" | "telemetry" | "status";
 
 const TABS: { kind: Kind; label: string }[] = [
   { kind: "events", label: "Cảnh báo" },
+  { kind: "turns", label: "Rẽ" },
   { kind: "commands", label: "Lệnh" },
   { kind: "telemetry", label: "Cảm biến" },
   { kind: "status", label: "Online" },
@@ -21,6 +22,10 @@ function describe(kind: Kind, r: Row): string {
   switch (kind) {
     case "events":
       return String(r.msg ?? r.code ?? "");
+    case "turns": {
+      const a = Number(r.angle ?? 0);
+      return `Rẽ ${a > 0 ? "trái" : "phải"} ${Math.abs(a).toFixed(0)}° · vật cản ${r.obstacle_cm ?? "--"} cm → ${r.clear_cm ?? "--"} cm`;
+    }
     case "commands": {
       const c = (r.cmd ?? {}) as Record<string, unknown>;
       const what = [c.type, c.dir ?? c.mode ?? (c.speed != null ? `speed ${c.speed}` : c.threshold_cm != null ? `ngưỡng ${c.threshold_cm} cm` : "")]
@@ -45,14 +50,15 @@ export function HistoryCard() {
     try {
       const res = await fetch(`/api/history?kind=${k}&limit=30`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const body = (await res.json()) as { enabled: boolean; items: Row[] };
+      const body = (await res.json()) as { enabled: boolean; items: Row[]; pending?: number; offline?: boolean };
       if (!body.enabled) {
         setRows([]);
         setNote("Chưa bật lưu lịch sử lên cloud (FIREBASE_URL).");
         return;
       }
       setRows(body.items);
-      setNote(body.items.length ? null : "Chưa có dữ liệu.");
+      const wait = body.pending ? `${body.pending} bản ghi đang chờ gửi lên cloud (cần Internet — chuyển Pi sang hotspot).` : "";
+      setNote(body.offline ? `Không có Internet. ${wait}` : wait || (body.items.length ? null : "Chưa có dữ liệu."));
     } catch (e) {
       setNote(`Không tải được lịch sử: ${(e as Error).message}`);
     }

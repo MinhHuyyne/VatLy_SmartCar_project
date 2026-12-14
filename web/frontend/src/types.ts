@@ -31,7 +31,29 @@ export interface CarEvent {
   code: string;
   msg: string;
   ts: number;
+  /** Dữ liệu thêm, vd event `turn_done`: góc rẽ, khoảng cách... */
+  data?: Record<string, unknown>;
 }
+
+/** Mạng WiFi của Pi (GET /api/network, qua Pi Manager) */
+export interface WifiNetwork {
+  id: string;
+  ssid: string;
+  last_ip: string;
+}
+
+export type NetworkInfo =
+  | { available: false; reason?: string }
+  | {
+      available: true;
+      mode: "ap" | "client";
+      current: string;
+      current_id: string | null;
+      ip: string;
+      busy: boolean;
+      ap: { ssid: string; ip: string };
+      networks: WifiNetwork[];
+    };
 
 export type CarStatus = "online" | "offline" | "unknown";
 

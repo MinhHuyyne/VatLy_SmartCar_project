@@ -63,9 +63,20 @@ class SimWorld:
 class SimScanner:
     def __init__(self, world: SimWorld):
         self.world = world
+        self.angle = 0.0
 
     def center(self):
-        pass
+        self.angle = 0.0
+
+    def look(self, angle: float):
+        self.angle = angle
+
+    def scan_angles(self, angles):
+        out = []
+        for a in angles:
+            self.angle = a
+            out.append((a, round(self.world.left_cm if a > 0 else self.world.right_cm, 1)))
+        return out
 
     def front(self) -> float:
         self.world.tick()

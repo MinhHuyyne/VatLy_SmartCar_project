@@ -1,7 +1,7 @@
 """Test logic xe bằng phần cứng giả lập — không cần Pi, không cần broker."""
 import time
 
-from smartcar.autopilot import decide
+from smartcar.autopilot import choose_angle, decide, turn_seconds
 from smartcar.config import Config
 from smartcar.controller import CarController
 from smartcar.protocol import Direction, Mode
@@ -11,9 +11,20 @@ from smartcar.sim import SimDrive
 class FakeScanner:
     def __init__(self, front=100.0, left=100.0, right=100.0):
         self.front_cm, self.left_cm, self.right_cm = front, left, right
+        self.looks = []          # lịch sử góc servo
 
     def center(self):
-        pass
+        self.looks.append(0)
+
+    def look(self, angle):
+        self.looks.append(angle)
+
+    def scan_angles(self, angles):
+        out = []
+        for a in angles:
+            self.looks.append(a)
+            out.append((a, self.left_cm if a > 0 else self.right_cm))
+        return out
 
     def front(self):
         return self.front_cm
@@ -25,6 +36,7 @@ class FakeScanner:
 def make(front=100.0, left=100.0, right=100.0):
     cfg = Config()
     cfg.turn_s = cfg.backup_s = 0.0
+    cfg.turn_90_s, cfg.min_turn_s = 0.0001, 0.0
     sent = []
     drive = SimDrive(cfg.speed)
     scanner = FakeScanner(front, left, right)
@@ -181,3 +193,59 @@ def test_auto_reports_blocked_when_turning_does_not_clear_front():
         ctrl.tick()
     assert ctrl.state == "blocked" and drive.direction == Direction.STOP
     assert any(k == "event" and p["code"] == "blocked" for k, p in sent)
+
+
+# ---- né theo góc servo + log rẽ ----
+def test_choose_angle_prefers_smallest_clear_turn():
+    readings = [(35, 200), (23.3, 80), (11.7, 20), (-11.7, 60), (-23.3, 90), (-35, 150)]
+    assert choose_angle(readings, 37.5) == (-11.7, 60)      # lệch ít nhất trong các hướng thoáng
+    assert choose_angle([(20, 50), (-20, 70)], 37.5) == (-20, 70)  # lệch bằng nhau -> hướng xa hơn
+    assert choose_angle([(20, 10), (-20, 30)], 37.5) is None
+
+
+def test_turn_seconds_proportional_to_angle():
+    assert turn_seconds(90, 0.8, 0.1) == 0.8
+    assert abs(turn_seconds(-45, 0.8, 0.1) - 0.4) < 1e-9
+    assert turn_seconds(5, 0.8, 0.12) == 0.12               # góc rất nhỏ -> vẫn quay đủ lâu để motor chạy
+
+
+def test_default_scan_angles_from_side_angle():
+    cfg = Config()
+    cfg.side_angle, cfg.scan_angles_raw = 30, ""
+    assert cfg.scan_angles == [30, 20.0, 10.0, -10.0, -20.0, -30]
+    cfg.scan_angles_raw = "-60, 0, 60, 30"
+    assert cfg.scan_angles == [60, 30, -60]                 # bỏ 0, xếp trái -> phải
+
+
+def test_auto_turn_points_servo_then_centers_then_logs():
+    ctrl, drive, scanner, sent = make(front=10, left=100, right=20)
+    ctrl.handle({"type": "mode", "mode": "auto"})
+    ctrl.tick()
+    turns = [p for k, p in sent if k == "event" and p["code"] == "turn_done"]
+    assert len(turns) == 1
+    data = turns[0]["data"]
+    assert data["side"] == "left" and data["angle"] > 0 and data["clear_cm"] == 100
+    smallest_left = min(a for a in ctrl.cfg.scan_angles if a > 0)
+    assert data["angle"] == smallest_left                  # hướng thoáng lệch ít nhất
+    # servo: quét -> chỉ về góc đã chọn -> về 0
+    assert scanner.looks[-2:] == [data["angle"], 0]
+    # xe đã quay trái rồi dừng trước khi ghi log
+    assert Direction.LEFT in drive.history and drive.direction == Direction.STOP
+
+
+def test_turn_not_logged_when_interrupted():
+    ctrl, drive, scanner, sent = make(front=10, left=100, right=20)
+    ctrl.cfg.min_turn_s = 0.5
+    ctrl.handle({"type": "mode", "mode": "auto"})
+    ctrl.autopilot.should_abort = lambda: True             # có lệnh mới giữa lúc đang quay
+    ctrl.tick()
+    assert not any(k == "event" and p["code"] == "turn_done" for k, p in sent)
+    assert drive.direction == Direction.STOP and scanner.looks[-1] == 0
+
+
+def test_sim_scanner_scan_angles():
+    from smartcar.sim import build
+    cfg = Config()
+    drive, scanner = build(cfg)
+    r = scanner.scan_angles(cfg.scan_angles)
+    assert [a for a, _ in r] == cfg.scan_angles and all(c > 0 for _, c in r)

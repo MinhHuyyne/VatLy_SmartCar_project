@@ -32,6 +32,17 @@ Xong thì khởi động lại Pi → tự về `XE-PI`.
 ## 3. Dùng
 Điện thoại vào `XE-PI` → **http://192.168.4.1:8000**.
 
+## Đổi mạng ngay trên web
+Nút cạnh chữ **Smart Car**: 📡 `XE-PI` (xanh dương, Pi tự phát) hoặc 📶 tên hotspot (xanh lá). Bấm → chọn mạng → làm theo
+hướng dẫn hiện ra (điện thoại vào mạng mới, mở IP mới). Nút gọi Pi Manager (cổng 80) qua backend, nên cần `pi-manager` đang chạy.
+Bản Pi Manager trong repo (`car/deploy/pi-zero/pi_manager.py`) có thêm tên WiFi thật (SSID) — `deploy.ps1` tự chép sang
+`/opt/pi-manager/` khi có thay đổi.
+
+## Tự lái: hiệu chỉnh góc quay
+Xe quay theo thời gian: góc `a` → quay `a/90 × TURN_90_S` giây. Đặt xe xuống sàn, bật **Tự động**, đưa tay chặn trước
+rồi xem xe quay đúng góc servo chỉ chưa. Quay thiếu → tăng `TURN_90_S`, thừa → giảm (trong `~/VatLy_SmartCar/car/.env`),
+rồi `sudo systemctl restart smartcar`. Mỗi lần rẽ xong có dòng `[RẼ]` trong `journalctl -u smartcar -f`.
+
 ## Cập nhật code về sau
 Chỉ cần lại bước 1 (không cần Internet). Đổi `.env` → sửa `~/VatLy_SmartCar/car/.env` rồi `sudo systemctl restart smartcar`.
 

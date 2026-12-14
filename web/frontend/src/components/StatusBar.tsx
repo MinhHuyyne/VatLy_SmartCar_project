@@ -1,4 +1,5 @@
 import type { CarStatus } from "../types";
+import { NetworkBadge } from "./NetworkBadge";
 
 interface Props {
   web: boolean;
@@ -18,7 +19,10 @@ function Pill({ label, title, on }: { label: string; title: string; on: boolean 
 export function StatusBar({ web, broker, car }: Props) {
   return (
     <header>
-      <h1>Smart Car</h1>
+      <div className="brand">
+        <h1>Smart Car</h1>
+        <NetworkBadge />
+      </div>
       <div className="links">
         <Pill label="Web" title="Website ↔ Backend" on={web} />
         <Pill label="MQTT" title="Backend ↔ MQTT broker" on={broker} />

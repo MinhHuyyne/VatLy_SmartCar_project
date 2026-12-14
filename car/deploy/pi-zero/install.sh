@@ -101,6 +101,13 @@ RestartSec=2
 WantedBy=multi-user.target
 EOF
 
+# 7. Pi Manager (đổi mạng XE-PI <-> hotspot, nút mạng trên web gọi tới nó). Chỉ cập nhật nếu đã cài.
+if [[ -d /opt/pi-manager ]] && ! cmp -s "$REPO/car/deploy/pi-zero/pi_manager.py" /opt/pi-manager/pi_manager.py; then
+  sudo cp "$REPO/car/deploy/pi-zero/pi_manager.py" /opt/pi-manager/pi_manager.py
+  sudo systemctl restart pi-manager || true
+  echo "== Đã cập nhật Pi Manager"
+fi
+
 sudo systemctl daemon-reload
 sudo systemctl enable smartcar smartcar-web
 sudo systemctl restart smartcar smartcar-web

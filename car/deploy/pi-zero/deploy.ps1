@@ -42,6 +42,6 @@ Write-Host "Gui code len $PiHost ..."
 scp $tmp "${PiHost}:/tmp/smartcar.tar"
 if ($LASTEXITCODE) { throw "scp loi" }
 # Giu lai .env va .venv tren Pi; thay toan bo code
-ssh $PiHost "mkdir -p ~/VatLy_SmartCar && rm -rf ~/VatLy_SmartCar/web/frontend/dist && tar -xf /tmp/smartcar.tar -C ~/VatLy_SmartCar && rm /tmp/smartcar.tar && (systemctl is-enabled smartcar >/dev/null 2>&1 && sudo systemctl restart smartcar smartcar-web || echo 'Chua cai service: chay  bash ~/VatLy_SmartCar/car/deploy/pi-zero/install.sh')"
+ssh $PiHost "mkdir -p ~/VatLy_SmartCar && rm -rf ~/VatLy_SmartCar/web/frontend/dist && tar -xf /tmp/smartcar.tar -C ~/VatLy_SmartCar && rm /tmp/smartcar.tar && (systemctl is-enabled smartcar >/dev/null 2>&1 && sudo systemctl restart smartcar smartcar-web || echo 'Chua cai service: chay  bash ~/VatLy_SmartCar/car/deploy/pi-zero/install.sh'); PM=~/VatLy_SmartCar/car/deploy/pi-zero/pi_manager.py; if [ -d /opt/pi-manager ] && ! cmp -s `$PM /opt/pi-manager/pi_manager.py; then sudo cp `$PM /opt/pi-manager/ && sudo systemctl restart pi-manager && echo 'Da cap nhat Pi Manager'; fi"
 Remove-Item $tmp
 Write-Host "Xong. Mo http://192.168.4.1:8000"

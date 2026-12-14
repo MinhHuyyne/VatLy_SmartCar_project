@@ -22,3 +22,5 @@ Thumbs.db
 # Ảnh/video thô quá nặng (để ở Drive, chỉ commit ảnh đã nén)
 *.mp4
 *.mov
+# Bản ghi cloud chờ gửi khi offline
+web/backend/cloud_pending.jsonl

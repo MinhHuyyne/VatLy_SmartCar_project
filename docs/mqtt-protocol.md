@@ -62,6 +62,16 @@ Giá trị `state`: `idle`, `moving_<dir>`, `cruising`, `scanning`, `turning_lef
 | `blocked` | error | Tự động: lùi + quét lại `max_retries` lần vẫn bị chặn → dừng |
 | `shutdown` | warn | Đã nhận lệnh tắt xe, Pi sẽ tắt sau ~1 giây |
 | `shutdown_failed` | error | Không tắt được Pi (chưa cấp quyền sudo cho `poweroff`) |
+| `turn_done` | info | Tự động: **đã rẽ xong** (servo đã về 0°). Có thêm trường `data` |
+
+Event `turn_done` — chỉ gửi khi xe quay xong (bị ngắt giữa chừng thì không gửi); backend lưu vào Firebase `/turns`:
+
+```json
+{"level":"info","code":"turn_done","msg":"Đã rẽ trái 23° (vật cản 18.0 cm → hướng mới 92.0 cm)","ts":...,
+ "data":{"angle":23.3,"side":"left","obstacle_cm":18.0,"clear_cm":92.0,"turn_s":0.21,
+         "scan":[[35,40.0],[23.3,92.0],[11.7,20.0],[-11.7,15.0],[-23.3,30.0],[-35,55.0]]}}
+```
+`angle`: độ, `+` = trái. `scan`: kết quả quét `[góc, cm]` từ trái sang phải.
 
 ## Camera
 

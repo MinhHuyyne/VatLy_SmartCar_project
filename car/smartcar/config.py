@@ -60,6 +60,12 @@ class Config:
     # Không bên nào thoáng -> lùi BACKUP_S giây rồi quét lại; sau MAX_RETRIES lần mới dừng báo "blocked"
     backup_s: float = field(default_factory=lambda: _env("BACKUP_S", 0.6, float))
     max_retries: int = field(default_factory=lambda: _env("MAX_RETRIES", 4, int))
+    # Né theo góc servo: quét nhiều góc, chọn hướng thoáng lệch ít nhất, xe quay đúng góc đó.
+    # TURN_90_S = số giây quay tại chỗ được 90° (đo trên xe thật). Góc a -> quay a/90 * TURN_90_S giây.
+    turn_90_s: float = field(default_factory=lambda: _env("TURN_90_S", 0.8, float))
+    min_turn_s: float = field(default_factory=lambda: _env("MIN_TURN_S", 0.12, float))  # quay ngắn hơn -> motor không nhúc nhích
+    # Các góc quét (độ, + = trái), cách nhau dấu phẩy. Để trống = tự chia đều từ -SERVO_SIDE_ANGLE..+SERVO_SIDE_ANGLE.
+    scan_angles_raw: str = field(default_factory=lambda: _env("SCAN_ANGLES", ""))
 
     # Servo / cảm biến
     # Góc quét trái/phải (độ). Servo quay quá -> giảm SERVO_SIDE_ANGLE hoặc thu hẹp xung.
@@ -87,6 +93,16 @@ class Config:
     pins: Pins = field(default_factory=Pins)
 
     @property
+    def scan_angles(self) -> list:
+        """Góc quét, xếp từ trái sang phải. Không có góc 0 (phía trước đã đo trước khi quét)."""
+        if self.scan_angles_raw.strip():
+            angles = [float(a) for a in self.scan_angles_raw.split(",") if a.strip()]
+        else:
+            s = self.side_angle
+            angles = [s, round(s * 2 / 3, 1), round(s / 3, 1), -round(s / 3, 1), -round(s * 2 / 3, 1), -s]
+        return sorted({a for a in angles if a != 0}, reverse=True)
+
+    @property
     def mqtt_hosts(self) -> list:
         """MQTT_HOST có thể ghi nhiều máy, cách nhau dấu phẩy (vd 2 laptop) — xe dùng máy nào đang bật."""
         return [h.strip() for h in self.mqtt_host.split(",") if h.strip()] or ["localhost"]
@@ -112,4 +128,7 @@ def load_config() -> Config:
         raise ValueError("Cần 0 < MIN_DUTY <= MAX_DUTY <= 1")
     if not 0 < cfg.turn_duty <= 1:
         raise ValueError("Cần 0 < TURN_DUTY <= 1")
+    if cfg.turn_90_s <= 0:
+        raise ValueError("Cần TURN_90_S > 0")
+    cfg.scan_angles  # kiểm tra SCAN_ANGLES đọc được
     return cfg

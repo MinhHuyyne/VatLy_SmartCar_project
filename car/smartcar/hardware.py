@@ -106,6 +106,18 @@ class Scanner:
     def center(self):
         self._look(0)
 
+    def look(self, angle: float):
+        """Quay cảm biến về góc `angle` (độ, + = trái)."""
+        self._look(angle)
+
+    def scan_angles(self, angles):
+        """Quét lần lượt các góc (trái -> phải), trả [(góc, cm), ...]. Không tự quay về giữa."""
+        out = []
+        for a in angles:
+            self._look(a)
+            out.append((a, self.sensor.read_cm()))
+        return out
+
     def front(self) -> float:
         self._look(0)
         return self.sensor.read_cm()

@@ -177,9 +177,12 @@ class CarController:
                 self._seen_ids.popitem(last=False)
         self.publish("ack", payload)
 
-    def event(self, level: str, code: str, msg: str):
+    def event(self, level: str, code: str, msg: str, data: dict = None):
         log.info("[%s] %s: %s", level, code, msg)
-        self.publish("event", {"level": level, "code": code, "msg": msg, "ts": time.time()})
+        payload = {"level": level, "code": code, "msg": msg, "ts": time.time()}
+        if data:
+            payload["data"] = data
+        self.publish("event", payload)
 
     def maybe_send_telemetry(self):
         now = time.monotonic()

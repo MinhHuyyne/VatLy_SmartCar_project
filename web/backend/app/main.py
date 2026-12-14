@@ -10,6 +10,8 @@ import logging
 import os
 import socket
 import time
+import urllib.parse
+import urllib.request
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -28,6 +30,10 @@ CAR_ID = os.getenv("SMARTCAR_ID", "car01")
 MQTT_HOST = os.getenv("MQTT_HOST", "localhost")
 MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
 PORT = int(os.getenv("PORT", "8000"))
+# Pi Manager (cổng 80, chạy bằng root trên Pi) — dùng để đổi WiFi: Pi phát XE-PI <-> vào hotspot
+PI_MANAGER_URL = os.getenv("PI_MANAGER_URL", "http://127.0.0.1:80").rstrip("/")
+AP_SSID = os.getenv("AP_SSID", "XE-PI")
+AP_IP = os.getenv("AP_IP", "192.168.4.1")
 FRONTEND_DIR = Path(os.getenv("FRONTEND_DIR", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
 
 T = topics(CAR_ID)
@@ -164,11 +170,59 @@ async def get_history(kind: str = "events", limit: int = 30):
         raise HTTPException(400, f"kind phải là một trong {cloud.KINDS}")
     if not cloud.enabled:
         return {"enabled": False, "items": []}
+    pending = await asyncio.to_thread(cloud.pending_count)
     try:
         items = await asyncio.to_thread(cloud.history, kind, max(1, min(limit, 200)))
     except Exception as e:
+        if pending:  # đang offline (vd WiFi XE-PI): không đọc được cloud nhưng dữ liệu vẫn đang được giữ
+            return {"enabled": True, "items": [], "pending": pending, "offline": True}
         raise HTTPException(502, f"Không đọc được Firebase: {e}")
-    return {"enabled": True, "items": items}
+    return {"enabled": True, "items": items, "pending": pending}
+
+
+# ---- Mạng WiFi của Pi (qua Pi Manager) ----
+def _pi_manager(path: str, timeout: float = 4) -> dict:
+    with urllib.request.urlopen(PI_MANAGER_URL + path, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
+@app.get("/api/network")
+async def get_network():
+    """Pi đang phát WiFi riêng (ap) hay đang vào hotspot (client), và các WiFi đã lưu."""
+    try:
+        st = await asyncio.to_thread(_pi_manager, "/api/status")
+    except Exception as e:  # backend chạy trên laptop / chưa cài Pi Manager
+        return {"available": False, "reason": str(e)[:120]}
+    last_ip = st.get("last_ip") or {}
+    nets = st.get("mang") or [{"ten": t, "ssid": t, "last_ip": last_ip.get(t, "")} for t in st.get("da_luu", [])]
+    networks = [{"id": n["ten"], "ssid": n.get("ssid") or n["ten"], "last_ip": n.get("last_ip", "")} for n in nets]
+    is_ap = st.get("che_do") == "XE-PI"
+    current = next((n for n in networks if n["id"] == st.get("wifi")), None)
+    return {
+        "available": True,
+        "mode": "ap" if is_ap else "client",
+        "current": AP_SSID if is_ap else (current["ssid"] if current else st.get("wifi")),
+        "current_id": None if is_ap else st.get("wifi"),
+        "ip": st.get("ip"),
+        "busy": bool(st.get("dang_xu_ly")),
+        "ap": {"ssid": AP_SSID, "ip": AP_IP},
+        "networks": networks,
+    }
+
+
+@app.post("/api/network/switch")
+async def switch_network(body: dict):
+    """body: {"target": "ap"} -> Pi phát XE-PI;  {"target": "<id WiFi đã lưu>"} -> Pi vào hotspot đó."""
+    target = str(body.get("target", ""))
+    if not target:
+        raise HTTPException(400, "Thiếu target")
+    path = "/api/ap" if target == "ap" else "/api/switch?c=" + urllib.parse.quote(target)
+    try:
+        res = await asyncio.to_thread(_pi_manager, path, 8)
+    except Exception as e:
+        raise HTTPException(502, f"Không liên lạc được Pi Manager: {e}")
+    log.info("Đổi mạng -> %s: %s", target, res.get("msg"))
+    return {"ok": True, "msg": res.get("msg", "")}
 
 
 @app.websocket("/ws")
