@@ -48,6 +48,7 @@ class Config:
     max_duty: float = field(default_factory=lambda: _env("MAX_DUTY", 0.6, float))  # bảo vệ motor TT 3-6V khi dùng pin ~11V
     # Quay tại chỗ (trái/phải) trên sàn cần lực lớn hơn đi thẳng: dùng duty riêng, không thấp hơn tốc độ đang chọn.
     turn_duty: float = field(default_factory=lambda: _env("TURN_DUTY", 0.85, float))
+    turn_min_duty: float = field(default_factory=lambda: _env("TURN_MIN_DUTY", 0.75, float))  # rẽ yếu nhất vẫn quay được
     threshold_cm: float = field(default_factory=lambda: _env("THRESHOLD_CM", 25.0, float))
     heartbeat_timeout_s: float = field(default_factory=lambda: _env("HEARTBEAT_TIMEOUT_S", 1.5, float))
     loop_period_s: float = 0.05

@@ -88,6 +88,8 @@ Wants=mosquitto.service
 [Service]
 User=$USER_NAME
 WorkingDirectory=$REPO/web/backend
+# Firebase / Telegram: đặt trong web/backend/.env (dấu "-" = không có file vẫn chạy)
+EnvironmentFile=-$REPO/web/backend/.env
 Environment=MQTT_HOST=localhost
 Environment=SMARTCAR_ID=car01
 Environment=FRONTEND_DIR=$REPO/web/frontend/dist

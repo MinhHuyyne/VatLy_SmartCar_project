@@ -11,7 +11,8 @@ from .protocol import Direction
 class DriveTrain:
     """2 kênh L298N: kênh A = 2 motor bên trái, kênh B = 2 motor bên phải."""
 
-    def __init__(self, pins, speed: float, min_duty: float, max_duty: float, turn_duty: float = 0.85):
+    def __init__(self, pins, speed: float, min_duty: float, max_duty: float, turn_duty: float = 0.85,
+                 turn_min_duty: float = 0.75):
         from gpiozero import DigitalOutputDevice, Motor
 
         if pins.ena == pins.enb:
@@ -26,13 +27,15 @@ class DriveTrain:
             self.right = Motor(forward=pins.in3, backward=pins.in4, enable=pins.enb, pwm=True)
         self.min_duty, self.max_duty = min_duty, max_duty
         self.turn_duty = turn_duty
+        self.turn_min_duty = turn_min_duty
         self.speed = clamp_speed(speed)   # 0.1..1.0 (10..100%)
         self.direction = Direction.STOP
 
     def apply(self, d: Direction):
         s = speed_to_duty(self.speed, self.min_duty, self.max_duty)  # duty PWM thực tế
         # Quay tại chỗ cần lực mạnh hơn: nhân theo tỉ lệ để vẫn đổi theo tốc độ (Max -> turn_duty)
-        t = min(1.0, round(s * self.turn_duty / self.max_duty, 3))
+        # nhưng không thấp hơn turn_min_duty, nếu không xe rẽ không nổi trên sàn
+        t = min(1.0, max(self.turn_min_duty, round(s * self.turn_duty / self.max_duty, 3)))
         if d == Direction.FORWARD:
             self.left.forward(s); self.right.forward(s)
         elif d == Direction.BACKWARD:
@@ -118,7 +121,7 @@ class Scanner:
 
 def build(cfg):
     p = cfg.pins
-    drive = DriveTrain(p, cfg.speed, cfg.min_duty, cfg.max_duty, cfg.turn_duty)
+    drive = DriveTrain(p, cfg.speed, cfg.min_duty, cfg.max_duty, cfg.turn_duty, cfg.turn_min_duty)
     sensor = Ultrasonic(p.trig, p.echo, cfg.max_distance_cm)
     scanner = Scanner(sensor, p.servo, cfg.side_angle, cfg.servo_settle_s,
                       cfg.servo_min_pulse, cfg.servo_max_pulse,

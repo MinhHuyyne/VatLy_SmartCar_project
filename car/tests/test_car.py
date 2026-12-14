@@ -171,3 +171,13 @@ def test_shutdown_not_supported_without_power_off():
     ctrl, _, _, sent = make()
     ctrl.handle({"type": "shutdown", "confirm": True, "id": "s2"})
     assert acks(sent)[-1]["ok"] is False and acks(sent)[-1]["error"] == "not_supported"
+
+
+def test_auto_reports_blocked_when_turning_does_not_clear_front():
+    # Rẽ được nhưng phía trước vẫn bị chặn (xe rẽ không nổi / kẹt góc) -> cuối cùng vẫn báo blocked
+    ctrl, drive, _, sent = make(front=10, left=100, right=100)
+    ctrl.handle({"type": "mode", "mode": "auto"})
+    for _ in range(ctrl.cfg.max_retries + 1):
+        ctrl.tick()
+    assert ctrl.state == "blocked" and drive.direction == Direction.STOP
+    assert any(k == "event" and p["code"] == "blocked" for k, p in sent)

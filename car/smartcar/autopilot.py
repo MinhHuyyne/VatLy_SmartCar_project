@@ -57,6 +57,7 @@ class AutoPilot:
                 log.info("Phía trước thoáng (%.1f cm) -> đi thẳng", d)
             self.drive.apply(Direction.FORWARD)
             self.state = "cruising"
+            self.retries = 0      # chỉ coi là "thoát" khi thật sự đi thẳng được
             return
 
         # Gặp vật cản
@@ -67,21 +68,24 @@ class AutoPilot:
         log.info("Vật cản trước %.1f cm | quét: trái %.1f cm, phải %.1f cm -> %s",
                  d, left, right, choice.value if choice else "không có đường")
 
+        # Mỗi lần gặp vật cản mà chưa đi thẳng lại được đều tính là 1 lần thử
+        # (kể cả khi đã rẽ: xe rẽ không nổi / kẹt góc thì vẫn tiến tới "blocked").
+        self.retries += 1
+        if self.retries > cfg.max_retries:
+            self.blocked = True
+            self.state = "blocked"
+            self.drive.stop()
+            self.notify("error", "blocked",
+                        f"Không tìm được đường (trước {d} cm, trái {left} cm, phải {right} cm). Xe đã dừng.")
+            return
+
         if choice is None:
-            self.retries += 1
-            if self.retries > cfg.max_retries:
-                self.blocked = True
-                self.state = "blocked"
-                self.notify("error", "blocked",
-                            f"Không tìm được đường (trái {left} cm, phải {right} cm). Xe đã dừng.")
-                return
             self.state = "reversing"
             self.drive.apply(Direction.BACKWARD)
             self._wait(cfg.backup_s)
             self.drive.stop()
             return
 
-        self.retries = 0
         self.notify("info", "obstacle_avoid",
                     f"Phát hiện vật cản ở {d} cm → rẽ {'trái' if choice == Direction.LEFT else 'phải'}")
         self.state = f"turning_{choice.value}"
