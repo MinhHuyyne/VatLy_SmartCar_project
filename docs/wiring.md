@@ -6,17 +6,20 @@
 ## Nguồn
 
 ```
-3×18650 nối tiếp (~11.1V, đầy 12.6V)
+3×18650 nối tiếp (~11.1V, đầy 12.6V) — không dùng mạch BMS
    └── Công tắc
-        ├── L298N  +12V  (nguồn motor)
-        ├── LM2596 #1 → 5.1V → Pi Zero 2 W (chân 5V, pin 2/4)
-        └── LM2596 #2 → 5V   → Servo SG90 + HC-SR04 VCC
-Tất cả GND nối chung (pin, L298N, 2 LM2596, Pi).
+        ├── L298N  +12V  (nguồn motor, lấy thẳng điện áp pin)
+        └── LM2596 → 5.1V → cáp micro USB → Pi Zero 2 W (cổng PWR IN)
+                              └── chân 5V của Pi (pin 2/4) → Servo SG90 + HC-SR04 VCC
+Tất cả GND nối chung (pin, L298N, LM2596, Pi).
 ```
+
+Sơ đồ đầy đủ: `so-do-mach-dien.png` ở thư mục gốc repo (khớp mô hình 3D `Xe.blend`).
 
 ⚠️ **Chỉnh LM2596 về 5.0–5.1V bằng đồng hồ TRƯỚC khi cắm Pi.**
 ⚠️ Motor vàng TT chịu 3–6V. L298N sụt ~2V nên motor nhận ~9–10V ở duty 100%. Vì vậy 100% trên website ứng với `MAX_DUTY=0.6` (≈ 5–6V), 10% ứng với `MIN_DUTY=0.3`. Chỉnh trong `car/.env`.
-⚠️ Không lấy nguồn servo/motor từ chân 5V của Pi.
+⚠️ Motor không bao giờ lấy nguồn từ Pi. Servo + HC-SR04 dùng chung đường 5V với Pi (đều từ LM2596): dùng cáp micro USB ngắn, lõi to. Nếu Pi tự khởi động lại khi servo quay, gắn thêm tụ 470–1000 µF giữa 5V và GND của servo.
+⚠️ Không có BMS: sạc pin bằng bộ sạc cân bằng riêng, ngừng chạy khi pin xuống khoảng 9.6V (3.2V/cell).
 
 ## L298N ↔ Pi
 
@@ -37,7 +40,7 @@ Nếu xe chạy ngược chiều: đảo dây OUT của bên đó (hoặc đổi
 
 | HC-SR04 | Nối tới |
 |---|---|
-| VCC | 5V (LM2596 #2) |
+| VCC | 5V của Pi (pin 2 hoặc 4) |
 | TRIG | GPIO23 (pin 16) |
 | ECHO | **Mạch chia áp** → GPIO24 (pin 18) |
 | GND | GND |
@@ -63,7 +66,7 @@ ECHO ──[ 1kΩ ]──┬── GPIO24
 | SG90 | Nối tới |
 |---|---|
 | Nâu | GND |
-| Đỏ | 5V (LM2596 #2) |
+| Đỏ | 5V của Pi (pin 2 hoặc 4) |
 | Cam | GPIO18 (pin 12) |
 
 Góc dương = quay cảm biến sang trái. Nếu ngược, đổi dấu `side_angle` trong config.

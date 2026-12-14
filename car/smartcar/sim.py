@@ -35,14 +35,22 @@ class SimWorld:
         self.front_cm = 120.0
         self.left_cm = 80.0
         self.right_cm = 80.0
+        self._seen = 0  # số lệnh trong drive.history đã xét
 
     def tick(self):
+        # Chế độ tự động quay rồi dừng trước lần đo kế tiếp, nên chỉ nhìn hướng hiện tại
+        # sẽ bỏ sót cú rẽ. Xét cả các lệnh đã chạy kể từ lần đo trước.
+        new = self.drive.history[self._seen:]
+        self._seen = len(self.drive.history)
+        if any(x in (Direction.LEFT, Direction.RIGHT) for x in new):
+            self._new_heading()
+            return
         d = self.drive.direction
         step = 40 * self.drive.speed  # cm mỗi lần đo
         if d == Direction.FORWARD:
             self.front_cm = max(3.0, self.front_cm - step)
         elif d == Direction.BACKWARD:
-            self.front_cm += step
+            self.front_cm = min(400.0, self.front_cm + step)
         elif d in (Direction.LEFT, Direction.RIGHT):
             self._new_heading()
 

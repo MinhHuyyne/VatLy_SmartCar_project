@@ -76,16 +76,24 @@ def on_disconnect(client, userdata, flags, reason_code, properties):
 
 
 def on_message(client, userdata, msg):
-    kind = TOPIC_TO_KIND.get(msg.topic)
-    if not kind:
-        return
-    raw = msg.payload.decode("utf-8", "replace")
-    data = raw if kind == "status" else json.loads(raw)
-    if kind in hub.last:
-        hub.last[kind] = data
-    hub.push_threadsafe({"kind": kind, "data": data})
-    cloud.on_car_message(kind, data, sent_cmds)
-    notify.on_car_message(kind, data)
+    # Lỗi ở đây (vd 1 gói JSON hỏng) mà không bắt sẽ làm chết luồng MQTT của paho:
+    # backend vẫn chạy nhưng không còn nhận gì từ xe. Nên bắt mọi lỗi, ghi log rồi bỏ qua gói đó.
+    try:
+        kind = TOPIC_TO_KIND.get(msg.topic)
+        if not kind:
+            return
+        raw = msg.payload.decode("utf-8", "replace")
+        data = raw if kind == "status" else json.loads(raw)
+        if kind in hub.last:
+            hub.last[kind] = data
+        hub.push_threadsafe({"kind": kind, "data": data})
+        cloud.on_car_message(kind, data, sent_cmds)
+        # Tin "retained" là trạng thái cũ broker giữ lại (vd xe đã offline từ trước khi backend bật):
+        # không gửi lại cảnh báo Telegram cho nó.
+        if not msg.retain:
+            notify.on_car_message(kind, data)
+    except Exception:
+        log.exception("Bỏ qua gói MQTT không hợp lệ trên %s", msg.topic)
 
 
 mq.on_connect, mq.on_disconnect, mq.on_message = on_connect, on_disconnect, on_message
