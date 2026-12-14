@@ -31,15 +31,15 @@ class DriveTrain:
 
     def apply(self, d: Direction):
         s = speed_to_duty(self.speed, self.min_duty, self.max_duty)  # duty PWM thực tế
+        # Quay tại chỗ cần lực mạnh hơn: nhân theo tỉ lệ để vẫn đổi theo tốc độ (Max -> turn_duty)
+        t = min(1.0, round(s * self.turn_duty / self.max_duty, 3))
         if d == Direction.FORWARD:
             self.left.forward(s); self.right.forward(s)
         elif d == Direction.BACKWARD:
             self.left.backward(s); self.right.backward(s)
         elif d == Direction.LEFT:      # quay tại chỗ sang trái (cần lực mạnh hơn -> turn_duty)
-            t = max(s, self.turn_duty)
             self.left.backward(t); self.right.forward(t)
         elif d == Direction.RIGHT:     # quay tại chỗ sang phải
-            t = max(s, self.turn_duty)
             self.left.forward(t); self.right.backward(t)
         else:
             self.left.stop(); self.right.stop()
@@ -68,23 +68,37 @@ class Ultrasonic:
 class Scanner:
     """Cảm biến siêu âm gắn trên servo SG90. Góc dương = bên trái."""
 
-    def __init__(self, sensor, servo_pin: int, side_angle: float, settle_s: float):
+    def __init__(self, sensor, servo_pin: int, side_angle: float, settle_s: float,
+                 min_pulse: float = 0.0005, max_pulse: float = 0.0024,
+                 step_deg: float = 5.0, step_s: float = 0.03):
         from gpiozero import AngularServo
 
         self.sensor = sensor
         self.servo = AngularServo(servo_pin, min_angle=-90, max_angle=90,
-                                  min_pulse_width=0.0005, max_pulse_width=0.0024)
+                                  min_pulse_width=min_pulse, max_pulse_width=max_pulse)
         self.side_angle = side_angle
         self.settle_s = settle_s
+        self.step_deg, self.step_s = step_deg, step_s
         self._angle = None
         self.center()
 
     def _look(self, angle: float):
-        if angle != self._angle:
+        if angle == self._angle:
+            return
+        if self._angle is None:
+            self.servo.angle = angle            # lần đầu chưa biết vị trí -> đặt thẳng
+        else:
+            # Quay từ từ từng bước nhỏ cho nhẹ nhàng, không giật
+            step = self.step_deg if angle > self._angle else -self.step_deg
+            a = self._angle
+            while abs(angle - a) > self.step_deg:
+                a += step
+                self.servo.angle = a
+                time.sleep(self.step_s)
             self.servo.angle = angle
-            time.sleep(self.settle_s)
-            self.servo.detach()   # thả xung giữ góc -> servo hết rung/kêu khi đứng yên
-            self._angle = angle
+        time.sleep(self.settle_s)
+        self.servo.detach()   # thả xung giữ góc -> servo hết rung/kêu khi đứng yên
+        self._angle = angle
 
     def center(self):
         self._look(0)
@@ -106,5 +120,7 @@ def build(cfg):
     p = cfg.pins
     drive = DriveTrain(p, cfg.speed, cfg.min_duty, cfg.max_duty, cfg.turn_duty)
     sensor = Ultrasonic(p.trig, p.echo, cfg.max_distance_cm)
-    scanner = Scanner(sensor, p.servo, cfg.side_angle, cfg.servo_settle_s)
+    scanner = Scanner(sensor, p.servo, cfg.side_angle, cfg.servo_settle_s,
+                      cfg.servo_min_pulse, cfg.servo_max_pulse,
+                      cfg.servo_step_deg, cfg.servo_step_s)
     return drive, scanner

@@ -17,15 +17,17 @@ class Pins:
     """Số chân GPIO theo chuẩn BCM. Xem docs/wiring.md."""
     # Theo dây thực tế trên xe: ENA + ENB nối chung vào GPIO12.
     # ena == enb  -> chế độ "enable chung": bật GPIO12, chỉnh tốc độ bằng PWM trên IN1..IN4.
-    ena: int = 12   # L298N ENA
-    in1: int = 5    # bánh trái
-    in2: int = 6
-    enb: int = 12   # L298N ENB (chung GPIO12 với ENA)
-    in3: int = 19   # bánh phải
-    in4: int = 26
+    # Đổi chân trong car/.env (PIN_IN1..PIN_IN4...). Bánh một bên chạy ngược -> đảo 2 chân IN của bên đó.
+    ena: int = field(default_factory=lambda: _env("PIN_ENA", 12, int))  # L298N ENA
+    in1: int = field(default_factory=lambda: _env("PIN_IN1", 5, int))   # bánh trái
+    in2: int = field(default_factory=lambda: _env("PIN_IN2", 6, int))
+    enb: int = field(default_factory=lambda: _env("PIN_ENB", 12, int))  # L298N ENB (chung GPIO12 với ENA)
+    in3: int = field(default_factory=lambda: _env("PIN_IN3", 19, int))  # bánh phải
+    in4: int = field(default_factory=lambda: _env("PIN_IN4", 26, int))
     trig: int = 23  # HC-SR04 TRIG
     echo: int = 24  # HC-SR04 ECHO (QUA MẠCH CHIA ÁP 5V -> 3.3V!)
-    servo: int = 18  # SG90 tín hiệu
+    # SG90 tín hiệu — đổi bằng SERVO_PIN trong car/.env (xe hiện tại đấu GPIO16)
+    servo: int = field(default_factory=lambda: _env("SERVO_PIN", 18, int))
 
 
 @dataclass
@@ -54,12 +56,20 @@ class Config:
     # Chế độ tự động
     clear_factor: float = 1.5     # hướng "thoáng" khi khoảng cách >= threshold * clear_factor
     turn_s: float = field(default_factory=lambda: _env("TURN_S", 0.6, float))  # thời gian quay tại chỗ khi né
-    backup_s: float = 0.5         # thời gian lùi khi cả hai bên bị chặn
-    max_retries: int = 2          # số lần lùi + quét lại trước khi báo "blocked"
+    # Không bên nào thoáng -> lùi BACKUP_S giây rồi quét lại; sau MAX_RETRIES lần mới dừng báo "blocked"
+    backup_s: float = field(default_factory=lambda: _env("BACKUP_S", 0.6, float))
+    max_retries: int = field(default_factory=lambda: _env("MAX_RETRIES", 4, int))
 
     # Servo / cảm biến
-    side_angle: float = 70.0      # góc quét trái/phải
-    servo_settle_s: float = 0.25
+    # Góc quét trái/phải (độ). Servo quay quá -> giảm SERVO_SIDE_ANGLE hoặc thu hẹp xung.
+    side_angle: float = field(default_factory=lambda: _env("SERVO_SIDE_ANGLE", 35.0, float))
+    # Độ rộng xung (giây) ứng với -90° / +90°. SG90 chuẩn ~0.0005..0.0024; bản nhái thường hẹp hơn.
+    servo_min_pulse: float = field(default_factory=lambda: _env("SERVO_MIN_PULSE", 0.0005, float))
+    servo_max_pulse: float = field(default_factory=lambda: _env("SERVO_MAX_PULSE", 0.0024, float))
+    servo_settle_s: float = field(default_factory=lambda: _env("SERVO_SETTLE_S", 0.2, float))
+    # Quay nhẹ: mỗi bước SERVO_STEP_DEG độ, nghỉ SERVO_STEP_S giây (35° ≈ 0.2 s)
+    servo_step_deg: float = field(default_factory=lambda: _env("SERVO_STEP_DEG", 5.0, float))
+    servo_step_s: float = field(default_factory=lambda: _env("SERVO_STEP_S", 0.03, float))
     max_distance_cm: float = 200.0
 
     # Camera OV5647 (luồng MJPEG qua HTTP, xem camera.py)
