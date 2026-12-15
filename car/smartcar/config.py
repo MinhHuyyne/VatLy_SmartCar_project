@@ -26,8 +26,7 @@ class Pins:
     in4: int = field(default_factory=lambda: _env("PIN_IN4", 26, int))
     trig: int = 23  # HC-SR04 TRIG
     echo: int = 24  # HC-SR04 ECHO (QUA MẠCH CHIA ÁP 5V -> 3.3V!)
-    # SG90 tín hiệu — đổi bằng SERVO_PIN trong car/.env (xe hiện tại đấu GPIO16)
-    servo: int = field(default_factory=lambda: _env("SERVO_PIN", 18, int))
+    servo: int = field(default_factory=lambda: _env("SERVO_PIN", 4, int))
 
 
 @dataclass
